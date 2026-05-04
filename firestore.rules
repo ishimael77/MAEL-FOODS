@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && getUserData().role == 'Admin';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validations
+    function isValidUser(data) {
+      return data.uid == request.auth.uid 
+        && data.name is string && data.name.size() <= 100
+        && data.email == request.auth.token.email
+        && data.role in ['Admin', 'Buyer', 'Supplier']
+        && data.status in ['Active', 'Inactive']
+        && (data.keys().hasAll(['uid', 'name', 'email', 'role', 'status', 'createdAt', 'updatedAt']))
+        && data.keys().size() <= 12;
+    }
+
+    function isValidContract(data) {
+      return data.title is string && data.title.size() <= 200
+        && data.totalValue is int && data.totalValue >= 0
+        && data.status in ['Pending', 'Active', 'Completed', 'Cancelled']
+        && data.type in ['Grains', 'Produce', 'Protein']
+        && data.buyerId is string && data.supplierId is string
+        && data.keys().hasAll(['title', 'totalValue', 'status', 'type', 'buyerId', 'supplierId', 'createdAt', 'updatedAt']);
+    }
+
+    function isValidFeedback(data) {
+      return data.userId == request.auth.uid
+        && data.text is string && data.text.size() <= 2000
+        && data.userName is string
+        && data.keys().hasAll(['userId', 'text', 'userName', 'createdAt'])
+        && data.keys().size() == 4;
+    }
+
+    // 1. Users Collection
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      
+      allow create: if isSignedIn() && isValidId(userId) && isOwner(userId) && isValidUser(incoming())
+                    && incoming().role != 'Admin';
+      
+      allow update: if isSignedIn() && isValidId(userId) && (
+        (isAdmin() && isValidUser(incoming())) ||
+        (isOwner(userId) && isValidUser(incoming()) 
+          && incoming().role == existing().role 
+          && incoming().status == existing().status 
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'location', 'businessName', 'updatedAt']))
+      );
+    }
+
+    // 2. Contracts Collection
+    match /contracts/{contractId} {
+      allow get: if isSignedIn() && isValidId(contractId) && (
+        isAdmin() || 
+        existing().buyerId == request.auth.uid || 
+        existing().supplierId == request.auth.uid
+      );
+      
+      allow list: if isSignedIn() && (
+        isAdmin() || 
+        resource.data.buyerId == request.auth.uid || 
+        resource.data.supplierId == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(contractId) && isValidContract(incoming()) && (
+        isAdmin() || 
+        (incoming().buyerId == request.auth.uid && getUserData().role == 'Buyer')
+      );
+
+      allow update: if isSignedIn() && isValidId(contractId) && isValidContract(incoming()) && (
+        isAdmin() ||
+        (existing().buyerId == request.auth.uid && existing().status == 'Pending' 
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'totalValue', 'type', 'description', 'updatedAt'])) ||
+        (existing().supplierId == request.auth.uid 
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+    }
+
+    // 3. Feedback Collection
+    match /feedback/{feedbackId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && isValidId(feedbackId) && isValidFeedback(incoming()) && incoming().createdAt == request.time;
+    }
+  }
+}

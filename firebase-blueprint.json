@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "User account information and roles",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["Admin", "Buyer", "Supplier"] },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "location": { "type": "string" },
+        "businessName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "role", "status"]
+    },
+    "Contract": {
+      "title": "Supply Contract",
+      "description": "Agreements between supply parties",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "supplierId": { "type": "string" },
+        "buyerId": { "type": "string" },
+        "supplier": { "type": "string" },
+        "totalValue": { "type": "integer" },
+        "status": { "type": "string", "enum": ["Pending", "Active", "Completed", "Cancelled"] },
+        "type": { "type": "string", "enum": ["Grains", "Produce", "Protein"] },
+        "frequency": { "type": "string" },
+        "description": { "type": "string" },
+        "location": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "supplierId", "buyerId", "totalValue", "status", "type"]
+    },
+    "Feedback": {
+      "title": "User Feedback",
+      "description": "Feedback submitted by users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "text": { "type": "string" },
+        "userName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "text", "userName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and permissions"
+    },
+    "contracts/{contractId}": {
+      "schema": "Contract",
+      "description": "Official supply agreements"
+    },
+    "feedback/{feedbackId}": {
+      "schema": "Feedback",
+      "description": "App feedback submissions"
+    }
+  }
+}
