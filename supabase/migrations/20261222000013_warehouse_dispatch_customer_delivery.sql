@@ -307,4 +307,11 @@ $function$;
 
 revoke all on function logistics.post_warehouse_dispatch(uuid, uuid, uuid) from public, anon, authenticated;
 
+
+grant select, insert, update, delete on logistics.dispatches,
+  logistics.dispatch_lines, logistics.dispatch_events, logistics.delivery_records,
+  logistics.delivery_line_results, logistics.dispatch_posting_requests
+to service_role;
+grant execute on function logistics.post_warehouse_dispatch(uuid, uuid, uuid) to service_role;
+
 commit;
