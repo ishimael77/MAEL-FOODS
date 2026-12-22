@@ -522,7 +522,7 @@ create or replace function finance.build_subledger_journal_draft(
  p_exchange_rate numeric,p_lines jsonb,p_idempotency_key uuid,p_actor_id uuid
 ) returns uuid
 language plpgsql security definer set search_path=''
-as $
+as $builder$
 declare
  b finance.ledger_books%rowtype; fp finance.fiscal_periods%rowtype;
  existing finance.subledger_journal_build_requests%rowtype;
@@ -606,7 +606,7 @@ begin
   'functional_debit',total_dr,'functional_credit',total_cr),p_actor_id);
  return jid;
 end;
-$;
+$builder$;
 
 revoke all on function sales.create_customer_return(varchar,uuid,date,text,jsonb,uuid,uuid) from public,anon,authenticated;
 revoke all on function sales.receive_customer_return(uuid,uuid,text) from public,anon,authenticated;
