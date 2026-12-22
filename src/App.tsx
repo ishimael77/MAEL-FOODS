@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
-  Activity, ArrowUpRight, BarChart3, Boxes, Building2, ChevronDown,
+  Activity, BarChart3, Boxes, Building2, ChevronDown,
   ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Package,
   Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X
 } from 'lucide-react';
@@ -103,17 +103,16 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
 }
 
 export default function App() {
-  const [configured, setConfigured] = useState(true);
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [active, setActive] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const supabase = useMemo(() => {
+  const [supabase] = useState(() => {
     try { return getSupabaseClient(); }
-    catch { setConfigured(false); return null; }
-  }, []);
+    catch { return null; }
+  });
 
   useEffect(() => {
     if (!supabase) { setReady(true); return; }
@@ -143,7 +142,7 @@ export default function App() {
     if (error) console.error('Sign out failed', error.message);
   }
 
-  if (!configured || !supabase) return <ConfigurationNotice />;
+  if (!supabase) return <ConfigurationNotice />;
   if (!ready) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Loading secure workspace…</main>;
   if (!session) return <Login onLogin={login} />;
 
@@ -198,7 +197,7 @@ export default function App() {
         <main className="mx-auto max-w-7xl p-5 sm:p-8">
           {active === 'dashboard' ? <>
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div><p className="text-sm text-stone-500">Monday, 21 December 2026</p><h2 className="mt-1 text-3xl font-semibold tracking-tight">Company overview</h2><p className="mt-2 text-sm text-stone-500">Your controlled operating workspace is connected.</p></div>
+              <div><p className="text-sm text-stone-500">{new Intl.DateTimeFormat('en-TZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p><h2 className="mt-1 text-3xl font-semibold tracking-tight">Company overview</h2><p className="mt-2 text-sm text-stone-500">Your controlled operating workspace is connected.</p></div>
               <div className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Authenticated as {session.user.email}</div>
             </div>
             <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
