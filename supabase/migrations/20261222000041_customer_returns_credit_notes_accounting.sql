@@ -14,6 +14,24 @@ set account_role_name=excluded.account_role_name,
 alter table finance.subledger_journal_build_requests
  drop constraint if exists subledger_journal_build_requests_source_type_check;
 alter table finance.subledger_journal_build_requests
+ drop constraint if exists subledger_build_source_event_check;
+alter table finance.subledger_journal_build_requests
+ add constraint subledger_build_source_event_check
+ check (
+  (source_type='CUSTOMER_INVOICE' and event_code='INVOICE_ISSUED') or
+  (source_type='CUSTOMER_PAYMENT' and event_code in ('PAYMENT_RECEIVED','PAYMENT_REVERSED')) or
+  (source_type='CUSTOMER_RECEIPT_SETTLEMENT' and event_code='SETTLEMENT_POSTED') or
+  (source_type='CUSTOMER_REFUND' and event_code='REFUND_APPROVED') or
+  (source_type='CUSTOMER_REFUND_DISBURSEMENT' and event_code='DISBURSEMENT_POSTED') or
+  (source_type='CUSTOMER_CREDIT_NOTE' and event_code='CREDIT_NOTE_ISSUED') or
+  (source_type='SUPPLIER_BILL' and event_code in ('BILL_APPROVED','BILL_APPROVED_GRNI')) or
+  (source_type='SUPPLIER_PAYMENT' and event_code='PAYMENT_PAID') or
+  (source_type='INVENTORY_MOVEMENT' and event_code='MOVEMENT_POSTED') or
+  (source_type='CUSTOMER_PAYMENT_ALLOCATION' and event_code in ('ALLOCATION_POSTED','ALLOCATION_REVERSED')) or
+  (source_type='SUPPLIER_PAYMENT_ALLOCATION' and event_code in ('ALLOCATION_POSTED','ALLOCATION_REVERSED')) or
+  (source_type='SUPPLIER_ADVANCE_ALLOCATION' and event_code in ('ALLOCATION_POSTED','ALLOCATION_REVERSED'))
+ );
+alter table finance.subledger_journal_build_requests
  add constraint subledger_journal_build_requests_source_type_check
  check (
   (source_type='CUSTOMER_INVOICE' and event_code='INVOICE_ISSUED') or
@@ -220,7 +238,8 @@ begin
    where customer_invoice_line_id=(v_line->>'invoice_line_id')::uuid
     and customer_invoice_id=p_customer_invoice_id for update;
   if not found then raise exception 'Return line must reference a line on the selected invoice'; end if;
-  select coalesce(sum(rl.requested_quantity),0) into v_already_returned
+  select coalesce(sum(case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end),0)
+   into v_already_returned
    from sales.customer_return_lines rl join sales.customer_returns r using(customer_return_id)
    where rl.customer_invoice_line_id=v_invoice_line.customer_invoice_line_id
     and r.return_status<>'CANCELLED';
@@ -414,6 +433,7 @@ begin
  if not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid issuer required'; end if;
  select * into v_note from sales.customer_credit_notes where customer_credit_note_id=p_customer_credit_note_id for update;
  if not found or v_note.credit_note_status<>'DRAFT' then raise exception 'Only a draft credit note can be issued'; end if;
+ if v_note.created_by=p_actor_id then raise exception 'Credit note preparer cannot approve and issue their own credit note'; end if;
  select coalesce(sum(subtotal),0),coalesce(sum(discount_amount),0),
   coalesce(sum(tax_amount),0),coalesce(sum(line_total),0)
  into v_subtotal,v_discount,v_tax,v_total
