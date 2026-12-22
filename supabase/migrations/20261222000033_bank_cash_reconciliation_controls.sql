@@ -212,6 +212,7 @@ begin
  join finance.account_mapping_rules mr
   on mr.ledger_book_id=jl.ledger_book_id
  and mr.account_id=jl.account_id
+ and mr.account_id=v_account.gl_account_id
  and mr.account_role_code='BANK_CASH_CONTROL'
  and mr.mapping_status='APPROVED'
  and mr.effective_from<=v_journal.journal_date
@@ -225,15 +226,6 @@ begin
  if v_txn.amount<>v_payment.payment_amount then
   raise exception 'Statement transaction amount must exactly equal supplier payment amount; investigate fees or split settlements separately';
  end if;
- if exists(select 1 from finance.bank_reconciliation_matches
-  where bank_transaction_id=p_bank_transaction_id and match_status='MATCHED') then
-  raise exception 'Bank transaction is already matched';
- end if;
- if exists(select 1 from finance.bank_reconciliation_matches
-  where supplier_payment_id=p_supplier_payment_id and match_status='MATCHED') then
-  raise exception 'Supplier payment is already matched';
- end if;
-
  select * into v_existing from finance.bank_reconciliation_matches
  where idempotency_key=p_idempotency_key for update;
  if found then
@@ -244,6 +236,15 @@ begin
    raise exception 'Idempotency key reused with different reconciliation inputs';
   end if;
   return v_existing.reconciliation_match_id;
+ end if;
+
+ if exists(select 1 from finance.bank_reconciliation_matches
+  where bank_transaction_id=p_bank_transaction_id and match_status='MATCHED') then
+  raise exception 'Bank transaction is already matched';
+ end if;
+ if exists(select 1 from finance.bank_reconciliation_matches
+  where supplier_payment_id=p_supplier_payment_id and match_status='MATCHED') then
+  raise exception 'Supplier payment is already matched';
  end if;
 
  insert into finance.bank_reconciliation_matches(
