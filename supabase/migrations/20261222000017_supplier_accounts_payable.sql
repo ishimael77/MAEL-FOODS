@@ -435,3 +435,8 @@ grant select on finance.supplier_bill_balances to service_role;
 revoke all on function procurement.validate_supplier_bill_line() from public,anon,authenticated;
 revoke all on function procurement.submit_supplier_bill(uuid,uuid),procurement.approve_supplier_bill(uuid,uuid),finance.record_supplier_payment(varchar,uuid,uuid,varchar,numeric,varchar,varchar,date,varchar,uuid,text),finance.approve_supplier_payment(uuid,uuid),finance.mark_supplier_payment_paid(uuid,uuid),finance.allocate_supplier_payment(uuid,uuid,numeric,uuid),procurement.place_supplier_bill_hold(uuid,numeric,text,uuid),procurement.release_supplier_bill_hold(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function procurement.submit_supplier_bill(uuid,uuid),procurement.approve_supplier_bill(uuid,uuid),finance.record_supplier_payment(varchar,uuid,uuid,varchar,numeric,varchar,varchar,date,varchar,uuid,text),finance.approve_supplier_payment(uuid,uuid),finance.mark_supplier_payment_paid(uuid,uuid),finance.allocate_supplier_payment(uuid,uuid,numeric,uuid),procurement.place_supplier_bill_hold(uuid,numeric,text,uuid),procurement.release_supplier_bill_hold(uuid,uuid,text) to service_role;
+
+-- Supporting indexes
+CREATE INDEX supplier_bill_holds_idx ON procurement.supplier_bill_holds USING btree (supplier_bill_id) WHERE ((hold_status)::text = 'ACTIVE'::text);
+CREATE INDEX supplier_bills_due_idx ON procurement.supplier_bills USING btree (supplier_organisation_id, due_date) WHERE ((bill_status)::text <> ALL ((ARRAY['PAID'::character varying, 'VOID'::character varying])::text[]));
+CREATE INDEX supplier_payment_allocations_bill_idx ON finance.supplier_payment_allocations USING btree (supplier_bill_id) WHERE ((allocation_status)::text = 'ACTIVE'::text);
