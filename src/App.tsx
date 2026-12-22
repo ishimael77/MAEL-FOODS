@@ -43,8 +43,8 @@ const MODULES: ModuleItem[] = [
   { id: 'people', label: 'People & Organisation', description: 'Employees, departments and access assignments', icon: Users, group: 'CONTROL', state: 'foundation' },
   { id: 'governance', label: 'Governance & Risk', description: 'Approvals, delegated authority, risk and audit', icon: ShieldCheck, group: 'CONTROL', state: 'foundation' },
   { id: 'reports', label: 'Reports & Analytics', description: 'Management reporting and performance indicators', icon: BarChart3, group: 'INSIGHT', state: 'foundation' },
-  { id: 'documents', label: 'Documents', description: 'Controlled records, policies and attachments', icon: FileText, group: 'INSIGHT', state: 'foundation' },
-  { id: 'settings', label: 'System Settings', description: 'Company configuration and integrations', icon: Settings, group: 'ADMINISTRATION', state: 'foundation' },
+  { id: 'documents', label: 'Documents', description: 'Organisation verification records and secure files', icon: FileText, group: 'INSIGHT', state: 'foundation' },
+  { id: 'settings', label: 'System Settings', description: 'Reference data and tax configuration', icon: Settings, group: 'ADMINISTRATION', state: 'foundation' },
 ];
 
 const groups = ['WORKSPACE', 'COMMERCIAL', 'OPERATIONS', 'CONTROL', 'INSIGHT', 'ADMINISTRATION'];
@@ -212,7 +212,7 @@ export default function App() {
         </div>
         <div className="px-5 py-5">
           <div className="rounded-2xl bg-[#f7f7f5] p-3">
-            <div className="flex items-center gap-2 text-xs font-semibold text-stone-700"><Building2 size={15} className="text-orange-600" /> MAEL FOODS LIMITED</div>
+            <div className="flex items-center gap-2 text-xs font-semibold text-stone-700"><Building2 size={15} className="text-orange-600" /> MAEL FOODS</div>
             <p className="mt-1 pl-6 text-[11px] text-stone-400">Enterprise workspace</p>
           </div>
         </div>
