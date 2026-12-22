@@ -27,7 +27,7 @@ const MODULES: ModuleItem[] = [
   { id: 'organisations', label: 'Organisations', description: 'Suppliers, customers, contacts and verification', icon: Building2, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'catalogue', label: 'Product Catalogue', description: 'Products, categories, variants and handling rules', icon: Package, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'supplier-pricing', label: 'Supplier Products & Pricing', description: 'Supplier capabilities, costs and price reviews', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
-  { id: 'procurement', label: 'Procurement', description: 'Suppliers, requisitions, purchase orders and bills', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'building' },
+  { id: 'procurement', label: 'Procurement', description: 'Suppliers, requisitions, purchase orders and bills', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'inventory', label: 'Inventory & Warehouses', description: 'Lots, stock, reservations and valuation', icon: Boxes, group: 'OPERATIONS', state: 'building' },
   { id: 'logistics', label: 'Logistics', description: 'Dispatches, transport and proof of delivery', icon: Truck, group: 'OPERATIONS', state: 'building' },
   { id: 'finance', label: 'Finance', description: 'Cash, bank, payables, receivables and ledger', icon: Wallet, group: 'CONTROL', state: 'building' },
@@ -250,7 +250,7 @@ export default function App() {
                 { label: 'Procurement', detail: 'Suppliers and purchasing controls', icon: ClipboardCheck },
                 { label: 'Inventory', detail: 'Warehouse stock and reservations', icon: Package },
                 { label: 'Finance', detail: 'Ledger, cash and reconciliation', icon: Wallet },
-              ].map(card => { const Icon = card.icon; return <div key={card.label} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icon size={19} /></div><h3 className="mt-4 font-semibold">{card.label}</h3><p className="mt-1 text-xs leading-5 text-stone-500">{card.detail}</p><p className="mt-4 text-[11px] font-medium text-stone-400">Module implementation in progress</p></div>; })}
+              ].map(card => { const Icon = card.icon; return <div key={card.label} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icon size={19} /></div><h3 className="mt-4 font-semibold">{card.label}</h3><p className="mt-1 text-xs leading-5 text-stone-500">{card.detail}</p><p className="mt-4 text-[11px] font-medium text-stone-400">{card.label === 'Procurement' ? 'Purchase-order draft workflow available' : 'Operational workflow integration in progress'}</p></div>; })}
             </section>
             <section className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
               <div className="rounded-2xl border border-stone-200 bg-white p-6">
