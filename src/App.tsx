@@ -105,6 +105,8 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
 export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const [permissions, setPermissions] = useState<string[] | null>(null);
+  const [permissionError, setPermissionError] = useState('');
   const [active, setActive] = useState('dashboard');
   const [mobileOpen, setMobileOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -130,6 +132,28 @@ export default function App() {
     return () => { alive = false; listener.subscription.unsubscribe(); };
   }, [supabase]);
 
+
+  useEffect(() => {
+    if (!supabase || !session) {
+      setPermissions(null);
+      setPermissionError('');
+      return;
+    }
+    let active = true;
+    setPermissions(null);
+    setPermissionError('');
+    supabase.rpc('current_user_permissions', { p_organisation_id: null }).then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setPermissionError('Your role permissions could not be verified. Access is blocked until this is resolved.');
+        setPermissions([]);
+        return;
+      }
+      setPermissions((data ?? []).map((item: { permission_code: string }) => item.permission_code));
+    });
+    return () => { active = false; };
+  }, [supabase, session?.user.id]);
+
   async function login(email: string, password: string) {
     if (!supabase) throw new Error('Supabase is not configured.');
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -144,7 +168,20 @@ export default function App() {
 
   if (!supabase) return <ConfigurationNotice />;
   if (!ready) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Loading secure workspace…</main>;
+
   if (!session) return <Login onLogin={login} />;
+  if (permissions === null) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Checking your assigned permissions…</main>;
+  if (permissionError || permissions.length === 0) return (
+    <main className="min-h-screen grid place-items-center bg-[#f7f7f5] p-6">
+      <section className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-8 shadow-sm">
+        <img src="/mael-foods-logo.svg" alt="MAEL FOODS" className="mb-7 h-12 w-auto" />
+        <p className="text-xs font-bold tracking-[.16em] text-orange-600">ACCESS CONTROL</p>
+        <h1 className="mt-2 text-2xl font-semibold">Workspace access is not assigned</h1>
+        <p className="mt-3 text-sm leading-6 text-stone-500">{permissionError || 'Your account is authenticated, but it has no active MAEL FOODS role assignment. An authorised administrator must provision your role before you can access business modules.'}</p>
+        <button onClick={logout} className="mt-6 rounded-xl bg-[#183f30] px-5 py-3 text-sm font-semibold text-white">Sign out</button>
+      </section>
+    </main>
+  );
 
   const selected = MODULES.find(item => item.id === active) ?? MODULES[0];
   const displayName = session.user.email?.split('@')[0]?.replace(/[._-]/g, ' ') ?? 'Team member';
