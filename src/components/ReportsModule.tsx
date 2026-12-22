@@ -8,7 +8,7 @@ export default function ReportsModule({supabase,permissions}:Props){
  const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const load=useCallback(async()=>{
   setLoading(true);setError('');
-  const jobs:Array<Promise<void>>=[];
+  const jobs:Array<PromiseLike<void>>=[];
   if(permissions.some(x=>['sales.orders.read','sales.quotations.read','sales.invoices.read','sales.payments.read'].includes(x)))jobs.push(supabase.rpc('list_sales_workspace').then(r=>{if(!r.error)setSales(r.data);else setError(v=>v||r.error.message)}));
   if(permissions.some(x=>['inventory.stock.read','inventory.movements.read'].includes(x)))jobs.push(supabase.rpc('list_inventory_workspace').then(r=>{if(!r.error)setInventory(r.data);else setError(v=>v||r.error.message)}));
   if(permissions.some(x=>['finance.reports.read','finance.journals.read','finance.reconciliation.read'].includes(x)))jobs.push(supabase.rpc('list_finance_workspace').then(r=>{if(!r.error)setFinance(r.data);else setError(v=>v||r.error.message)}));
