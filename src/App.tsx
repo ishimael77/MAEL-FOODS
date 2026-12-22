@@ -134,18 +134,16 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) { setReady(true); return; }
-    let alive = true;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!alive) return;
-      if (error) console.error('Session retrieval failed', error.message);
-      setSession(data.session);
-      setReady(true);
-    });
+
+    // INITIAL_SESSION is emitted by Supabase after it has restored the
+    // persisted session. Using one event stream avoids a getSession() race
+    // that could overwrite a newer SIGNED_IN or SIGNED_OUT event.
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       setSession(nextSession);
       setReady(true);
     });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
+
+    return () => listener.subscription.unsubscribe();
   }, [supabase]);
 
 
