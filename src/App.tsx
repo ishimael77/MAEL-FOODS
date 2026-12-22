@@ -43,7 +43,7 @@ const MODULES: ModuleItem[] = [
   { id: 'people', label: 'People & Organisation', description: 'Employees, departments and access assignments', icon: Users, group: 'CONTROL', state: 'foundation' },
   { id: 'governance', label: 'Governance & Risk', description: 'Approvals, delegated authority, risk and audit', icon: ShieldCheck, group: 'CONTROL', state: 'foundation' },
   { id: 'reports', label: 'Reports & Analytics', description: 'Management reporting and performance indicators', icon: BarChart3, group: 'INSIGHT', state: 'foundation' },
-  { id: 'documents', label: 'Documents', description: 'Organisation verification records and secure files', icon: FileText, group: 'INSIGHT', state: 'foundation' },
+  { id: 'documents', label: 'Documents', description: 'Company reports, policies, contracts and secure files', icon: FileText, group: 'INSIGHT', state: 'foundation' },
   { id: 'settings', label: 'System Settings', description: 'Reference data and tax configuration', icon: Settings, group: 'ADMINISTRATION', state: 'foundation' },
 ];
 
