@@ -111,8 +111,8 @@ begin
   or v_payment.paid_at is null or v_payment.paying_organisation_id is null then
   raise exception 'Allocation must belong to an executed payment with a paying legal entity';
  end if;
- if v_payment.payment_purpose<>case when p_allocation_type='ADVANCE'
-   then 'SUPPLIER_ADVANCE' else 'BILL_SETTLEMENT' end then
+ if v_payment.payment_purpose<>(case when p_allocation_type='ADVANCE'
+   then 'SUPPLIER_ADVANCE' else 'BILL_SETTLEMENT' end) then
   raise exception 'Payment purpose does not match allocation type';
  end if;
  if v_payment.supplier_organisation_id<>v_supplier_id
