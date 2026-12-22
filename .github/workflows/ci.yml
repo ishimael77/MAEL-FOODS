@@ -35,6 +35,14 @@ jobs:
           fi
       - name: Install locked dependencies
         run: npm ci
+      - name: Generate dependency security audit
+        run: npm audit --json > npm-audit.json || true
+      - name: Upload dependency security audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-security-audit
+          path: npm-audit.json
+          if-no-files-found: error
       - name: TypeScript validation
         run: npm run lint
       - name: Production build
