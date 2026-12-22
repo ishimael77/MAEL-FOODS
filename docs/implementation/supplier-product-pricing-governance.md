@@ -52,3 +52,14 @@ The functions require an authenticated user, check the corresponding permission,
 - Confirmed the five RPCs are present, use `SECURITY DEFINER` with empty search path, deny `anon` execution, and permit authenticated invocation subject to internal permission checks.
 - Supabase critical security issue query returned no critical findings.
 - Authenticated browser end-to-end tests have not yet been run.
+
+## Application integration (2026-12-22)
+
+- Added the Supplier Products & Pricing workspace screen at `src/components/SupplierProductPricingModule.tsx`.
+- Integrated the screen into the Commercial navigation in `src/App.tsx`.
+- The screen reads through the controlled `list_supplier_product_pricing()` RPC and submits/reviews through the five permission-checked RPCs documented above.
+- Supplier dropdowns are restricted to organisations with active organisation and supplier-role statuses. Product selection is restricted to active catalogue products.
+- Added `public.list_active_currencies()` as a permission-controlled reference RPC; the screen now uses active database currency records rather than accepting arbitrary currency codes.
+- The currency RPC uses SECURITY DEFINER with an empty search path, denies anonymous execution, and requires an authenticated user with supplier-price read or submit permission.
+- Authenticated UI end-to-end testing and a successful CI run are still outstanding. GitHub Actions returned no workflow run for the integration commits, so no build-pass claim is made.
+- The original `supplier_product_and_price_governance` SQL source still needs to be reconstructed into the repository migration folder for a fully reproducible clean-environment setup; the applied migration remains recorded in the live Supabase migration history.
