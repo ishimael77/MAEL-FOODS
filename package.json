@@ -24,7 +24,8 @@
     "react-dom": "^19.0.1",
     "recharts": "^3.8.1",
     "vite": "^6.2.3",
-    "ws": "^8.20.0"
+    "ws": "^8.20.0",
+    "@supabase/supabase-js": "^2.90.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
