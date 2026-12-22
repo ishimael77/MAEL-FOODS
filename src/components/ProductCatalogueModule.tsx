@@ -93,7 +93,7 @@ export default function ProductCatalogueModule({ supabase, permissions, userId }
         p_product_category_id:productForm.categoryId,p_product_code:productForm.code.trim().toUpperCase(),
         p_product_name:productForm.name.trim(),p_product_description:productForm.description.trim() || null,
         p_default_unit_id:productForm.unitId,p_is_perishable:productForm.perishable,
-        p_requires_expiry:productForm.perishable && productForm.expiry,p_requires_lot_tracking:productForm.lot,
+        p_requires_expiry:productForm.perishable && productForm.expiry,p_requires_lot_tracking:true,
         p_requires_quality_inspection:productForm.quality,p_default_variant_name:productForm.variantName.trim() || null,
         p_packaging_quantity:productForm.packQty ? Number(productForm.packQty) : null,
         p_packaging_unit_id:productForm.packQty ? productForm.packUnitId || null : null,p_barcode:productForm.barcode.trim() || null
@@ -113,7 +113,7 @@ export default function ProductCatalogueModule({ supabase, permissions, userId }
         p_product_id:editing.product_id,p_product_category_id:String(data.get('categoryId')),
         p_product_name:String(data.get('name')).trim(),p_product_description:String(data.get('description')||'').trim() || null,
         p_default_unit_id:String(data.get('unitId')),p_is_perishable:data.get('perishable')==='on',
-        p_requires_expiry:data.get('expiry')==='on',p_requires_lot_tracking:data.get('lot')==='on',
+        p_requires_expiry:data.get('expiry')==='on',p_requires_lot_tracking:true,
         p_requires_quality_inspection:data.get('quality')==='on',p_reason:editReason.trim()
       });
       if (rpcError) throw rpcError;
@@ -200,7 +200,7 @@ export default function ProductCatalogueModule({ supabase, permissions, userId }
       <div className="rounded-xl border border-stone-200 p-4"><h4 className="text-sm font-semibold">Handling and traceability</h4><div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={productForm.perishable} onChange={e=>setProductForm(v=>({...v,perishable:e.target.checked,expiry:e.target.checked?v.expiry:false}))} className="mt-0.5 accent-orange-600"/><span><b>Perishable product</b><small className="block text-xs text-stone-400">Shelf-life aware handling.</small></span></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={productForm.expiry} disabled={!productForm.perishable} onChange={e=>setProductForm(v=>({...v,expiry:e.target.checked}))} className="mt-0.5 accent-orange-600"/><span><b>Expiry date required</b><small className="block text-xs text-stone-400">Expiry recorded for tracked lots.</small></span></label>
-        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={productForm.lot} onChange={e=>setProductForm(v=>({...v,lot:e.target.checked}))} className="mt-0.5 accent-orange-600"/><span><b>Lot / batch tracking</b><small className="block text-xs text-stone-400">Recommended for traceability.</small></span></label>
+        <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked disabled className="mt-0.5 accent-orange-600"/><span><b>Lot / batch tracking</b><small className="block text-xs text-stone-400">Mandatory for physical goods to preserve traceability.</small></span></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={productForm.quality} onChange={e=>setProductForm(v=>({...v,quality:e.target.checked}))} className="mt-0.5 accent-orange-600"/><span><b>Quality inspection required</b><small className="block text-xs text-stone-400">Quality disposition before sale.</small></span></label>
       </div></div>
       {formError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
@@ -212,7 +212,7 @@ export default function ProductCatalogueModule({ supabase, permissions, userId }
       <label className="block text-sm font-medium">Category<select name="categoryId" required defaultValue={editing.product_category_id} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 font-normal">{categories.filter(c=>c.is_active).map(c=><option key={c.product_category_id} value={c.product_category_id}>{c.category_name}</option>)}</select></label>
       <label className="block text-sm font-medium">Base unit<select name="unitId" required defaultValue={editing.default_unit_id} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 font-normal">{units.map(u=><option key={u.unit_id} value={u.unit_id}>{u.unit_name} ({u.unit_code})</option>)}</select></label>
       <label className="block text-sm font-medium">Description<textarea name="description" rows={2} defaultValue={editing.product_description||''} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal"/></label>
-      <div className="grid gap-3 sm:grid-cols-2">{[['perishable','Perishable',editing.is_perishable],['expiry','Expiry required',editing.requires_expiry],['lot','Lot / batch tracking',editing.requires_lot_tracking],['quality','Quality inspection required',editing.requires_quality_inspection]].map((item:any)=><label key={item[0]} className="flex items-center gap-2 text-sm"><input name={item[0]} type="checkbox" defaultChecked={item[2]} className="accent-orange-600"/>{item[1]}</label>)}</div>
+      <div className="grid gap-3 sm:grid-cols-2">{[['perishable','Perishable',editing.is_perishable],['expiry','Expiry required',editing.requires_expiry],['lot','Lot / batch tracking',true],['quality','Quality inspection required',editing.requires_quality_inspection]].map((item:any)=><label key={item[0]} className="flex items-center gap-2 text-sm"><input name={item[0]} type="checkbox" defaultChecked={item[2]} disabled={item[0]==='lot'} className="accent-orange-600"/>{item[1]}</label>)}</div>
       <label className="block text-sm font-medium">Reason for change *<textarea required rows={2} value={editReason} onChange={e=>setEditReason(e.target.value)} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal"/></label>
       {formError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
       <div className="flex justify-end gap-2 border-t border-stone-100 pt-4"><button type="button" onClick={()=>setEditing(null)} className="rounded-xl border border-stone-200 px-4 py-2.5 text-sm">Cancel</button><button disabled={saving} className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white">{saving?'Saving…':'Save changes'}</button></div>
