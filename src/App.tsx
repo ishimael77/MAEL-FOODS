@@ -7,6 +7,7 @@ import {
   Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
+import OrganisationsModule from './components/OrganisationsModule';
 
 type ModuleItem = {
   id: string;
@@ -20,6 +21,7 @@ type ModuleItem = {
 const MODULES: ModuleItem[] = [
   { id: 'dashboard', label: 'Overview', description: 'Company-wide operating position', icon: LayoutDashboard, group: 'WORKSPACE', state: 'foundation' },
   { id: 'sales', label: 'Sales & Customers', description: 'Customers, quotations, orders and receivables', icon: ShoppingCart, group: 'COMMERCIAL', state: 'building' },
+  { id: 'organisations', label: 'Organisations', description: 'Suppliers, customers, contacts and verification', icon: Building2, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'procurement', label: 'Procurement', description: 'Suppliers, requisitions, purchase orders and bills', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'building' },
   { id: 'inventory', label: 'Inventory & Warehouses', description: 'Lots, stock, reservations and valuation', icon: Boxes, group: 'OPERATIONS', state: 'building' },
   { id: 'logistics', label: 'Logistics', description: 'Dispatches, transport and proof of delivery', icon: Truck, group: 'OPERATIONS', state: 'building' },
@@ -265,7 +267,7 @@ export default function App() {
               </div>
             </section>
             <p className="mt-8 text-xs leading-5 text-stone-400">Live financial and inventory KPIs are intentionally not fabricated. They will appear after secure reporting views and verified operational transactions are connected.</p>
-          </> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
+          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><selected.icon size={22} /></div>
             <p className="mt-6 text-xs font-bold tracking-[.16em] text-orange-600">{selected.group}</p>
             <h2 className="mt-2 text-3xl font-semibold">{selected.label}</h2>
