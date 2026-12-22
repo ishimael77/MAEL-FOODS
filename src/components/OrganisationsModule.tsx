@@ -1,0 +1,316 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  Building2, CheckCircle2, Clock3, Mail, Phone, Plus, RefreshCw,
+  Search, ShieldCheck, Users, X
+} from 'lucide-react';
+
+type OrganisationRole = {
+  role_code: 'CUSTOMER' | 'SUPPLIER';
+  role_status: string;
+};
+
+type Organisation = {
+  organisation_id: string;
+  organisation_code: string;
+  legal_name: string;
+  trading_name: string | null;
+  organisation_type: string;
+  legal_form: string | null;
+  registration_number: string | null;
+  tax_identification_number: string | null;
+  website_url: string | null;
+  organisation_status: string;
+  created_at: string;
+  roles: OrganisationRole[];
+  primary_contact: {
+    contact_name: string;
+    email_address: string | null;
+    phone_number: string | null;
+  } | null;
+  contact_count: number;
+};
+
+type Props = { supabase: SupabaseClient };
+
+const TYPE_OPTIONS = [
+  ['COMPANY', 'Company'],
+  ['SOLE_PROPRIETORSHIP', 'Sole proprietorship'],
+  ['PARTNERSHIP', 'Partnership'],
+  ['COOPERATIVE', 'Cooperative'],
+  ['PUBLIC_INSTITUTION', 'Public institution'],
+  ['NON_PROFIT', 'Non-profit organisation'],
+  ['INDIVIDUAL_BUSINESS', 'Individual business'],
+  ['OTHER', 'Other'],
+] as const;
+
+const initialForm = {
+  legalName: '',
+  tradingName: '',
+  organisationType: 'COMPANY',
+  legalForm: '',
+  registrationNumber: '',
+  taxNumber: '',
+  website: '',
+  roles: ['CUSTOMER'] as string[],
+  contactName: '',
+  contactEmail: '',
+  contactPhone: '',
+};
+
+function statusClass(status: string) {
+  if (status === 'ACTIVE' || status === 'VERIFIED') return 'bg-emerald-50 text-emerald-700';
+  if (status === 'REJECTED' || status === 'SUSPENDED' || status === 'CLOSED') return 'bg-red-50 text-red-700';
+  return 'bg-amber-50 text-amber-700';
+}
+
+function titleCase(value: string) {
+  return value.toLowerCase().replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase());
+}
+
+export default function OrganisationsModule({ supabase }: Props) {
+  const [organisations, setOrganisations] = useState<Organisation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [query, setQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('ALL');
+  const [showCreate, setShowCreate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [form, setForm] = useState(initialForm);
+
+  const loadOrganisations = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    setError('');
+    const { data, error: requestError } = await supabase.rpc('list_organisations');
+    if (requestError) {
+      setError(requestError.message || 'Unable to load organisation records.');
+    } else {
+      setOrganisations((Array.isArray(data) ? data : []) as Organisation[]);
+    }
+    setLoading(false);
+    setRefreshing(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    void loadOrganisations();
+  }, [loadOrganisations]);
+
+  const filtered = useMemo(() => {
+    const normalised = query.trim().toLowerCase();
+    return organisations.filter(item => {
+      const matchesQuery = !normalised || [
+        item.legal_name,
+        item.trading_name ?? '',
+        item.organisation_code,
+        item.registration_number ?? '',
+        item.primary_contact?.contact_name ?? '',
+      ].some(value => value.toLowerCase().includes(normalised));
+      const matchesRole = roleFilter === 'ALL' || item.roles.some(role => role.role_code === roleFilter);
+      return matchesQuery && matchesRole;
+    });
+  }, [organisations, query, roleFilter]);
+
+  const counts = useMemo(() => ({
+    total: organisations.length,
+    suppliers: organisations.filter(item => item.roles.some(role => role.role_code === 'SUPPLIER')).length,
+    customers: organisations.filter(item => item.roles.some(role => role.role_code === 'CUSTOMER')).length,
+    pending: organisations.filter(item => item.organisation_status === 'PENDING' || item.organisation_status === 'UNDER_REVIEW').length,
+  }), [organisations]);
+
+  function toggleRole(role: string) {
+    setForm(current => ({
+      ...current,
+      roles: current.roles.includes(role)
+        ? current.roles.filter(item => item !== role)
+        : [...current.roles, role],
+    }));
+  }
+
+  async function submitOrganisation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setFormError('');
+    setNotice('');
+    const { data, error: requestError } = await supabase.rpc('create_organisation_with_roles', {
+      p_legal_name: form.legalName.trim(),
+      p_trading_name: form.tradingName.trim() || null,
+      p_organisation_type: form.organisationType,
+      p_legal_form: form.legalForm.trim() || null,
+      p_registration_number: form.registrationNumber.trim() || null,
+      p_tax_identification_number: form.taxNumber.trim() || null,
+      p_website_url: form.website.trim() || null,
+      p_roles: form.roles,
+      p_contact_name: form.contactName.trim() || null,
+      p_contact_email: form.contactEmail.trim() || null,
+      p_contact_phone: form.contactPhone.trim() || null,
+    });
+
+    if (requestError) {
+      setFormError(requestError.message || 'The organisation could not be created.');
+      setSaving(false);
+      return;
+    }
+
+    const result = data as { organisation_code?: string } | null;
+    setShowCreate(false);
+    setForm(initialForm);
+    setNotice(`Organisation created as ${result?.organisation_code ?? 'a pending record'}. Role approval and verification remain outstanding.`);
+    setSaving(false);
+    await loadOrganisations(true);
+  }
+
+  return (
+    <div className="space-y-7">
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-xs font-bold tracking-[.16em] text-orange-600">MASTER DATA / COUNTERPARTIES</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight">Organisations</h2>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-500">One organisation record can act as a supplier, a customer, or both. Roles and verification are controlled separately.</p>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={() => void loadOrganisations(true)} disabled={refreshing || loading} className="inline-flex items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 py-3 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50">
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} /> Refresh
+          </button>
+          <button onClick={() => { setShowCreate(true); setFormError(''); }} className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-700">
+            <Plus size={17} /> Add organisation
+          </button>
+        </div>
+      </div>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Total organisations', value: counts.total, icon: Building2 },
+          { label: 'Suppliers', value: counts.suppliers, icon: ShieldCheck },
+          { label: 'Customers', value: counts.customers, icon: Users },
+          { label: 'Pending review', value: counts.pending, icon: Clock3 },
+        ].map(card => {
+          const Icon = card.icon;
+          return <div key={card.label} className="rounded-2xl border border-stone-200 bg-white p-5">
+            <div className="flex items-center justify-between"><p className="text-xs font-medium text-stone-500">{card.label}</p><Icon size={17} className="text-orange-600" /></div>
+            <p className="mt-3 text-3xl font-semibold tabular-nums">{card.value}</p>
+          </div>;
+        })}
+      </section>
+
+      {notice && <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><CheckCircle2 size={17} className="mt-0.5 shrink-0" />{notice}<button onClick={() => setNotice('')} className="ml-auto" aria-label="Dismiss notice"><X size={16} /></button></div>}
+      {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+
+      <section className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+        <div className="flex flex-col gap-3 border-b border-stone-100 p-4 sm:flex-row">
+          <label className="relative flex-1">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search name, code, registration or contact" className="w-full rounded-xl border border-stone-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-orange-400" />
+          </label>
+          <select value={roleFilter} onChange={event => setRoleFilter(event.target.value)} className="rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-400">
+            <option value="ALL">All roles</option>
+            <option value="SUPPLIER">Suppliers</option>
+            <option value="CUSTOMER">Customers</option>
+          </select>
+        </div>
+
+        {loading ? <div className="p-10 text-center text-sm text-stone-500">Loading organisation records…</div> :
+          filtered.length === 0 ? <div className="p-10 text-center">
+            <Building2 size={25} className="mx-auto text-stone-300" />
+            <p className="mt-3 text-sm font-semibold text-stone-700">{organisations.length ? 'No matching organisations' : 'No organisations recorded yet'}</p>
+            <p className="mt-1 text-xs text-stone-500">{organisations.length ? 'Try another search or role filter.' : 'Add your first supplier or customer to begin building the master register.'}</p>
+          </div> :
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] text-left">
+              <thead className="bg-stone-50 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+                <tr><th className="px-5 py-3">Organisation</th><th className="px-5 py-3">Business role</th><th className="px-5 py-3">Primary contact</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Created</th></tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {filtered.map(item => <tr key={item.organisation_id} className="align-top hover:bg-stone-50/70">
+                  <td className="px-5 py-4">
+                    <p className="text-sm font-semibold text-stone-900">{item.trading_name || item.legal_name}</p>
+                    {item.trading_name && <p className="mt-0.5 text-xs text-stone-500">{item.legal_name}</p>}
+                    <p className="mt-1 font-mono text-[11px] text-stone-400">{item.organisation_code}</p>
+                  </td>
+                  <td className="px-5 py-4"><div className="flex flex-wrap gap-1.5">{item.roles.map(role => <span key={role.role_code} className="rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-medium text-orange-700">{titleCase(role.role_code)}</span>)}</div><p className="mt-1 text-[11px] text-stone-400">{titleCase(item.organisation_type)}</p></td>
+                  <td className="px-5 py-4">
+                    {item.primary_contact ? <div className="space-y-1"><p className="text-sm text-stone-700">{item.primary_contact.contact_name}</p>{item.primary_contact.email_address && <p className="flex items-center gap-1.5 text-xs text-stone-500"><Mail size={12} />{item.primary_contact.email_address}</p>}{item.primary_contact.phone_number && <p className="flex items-center gap-1.5 text-xs text-stone-500"><Phone size={12} />{item.primary_contact.phone_number}</p>}</div> : <span className="text-xs text-stone-400">No primary contact</span>}
+                  </td>
+                  <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass(item.organisation_status)}`}>{titleCase(item.organisation_status)}</span><p className="mt-1 text-[11px] text-stone-400">{item.contact_count} contact(s)</p></td>
+                  <td className="px-5 py-4 text-xs text-stone-500">{new Intl.DateTimeFormat('en-TZ', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(item.created_at))}</td>
+                </tr>)}
+              </tbody>
+            </table>
+          </div>}
+        <div className="border-t border-stone-100 px-5 py-3 text-xs text-stone-400">Showing {filtered.length} of {organisations.length} organisation records. Records are stored in the MAEL FOODS PostgreSQL database.</div>
+      </section>
+
+      {showCreate && <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-stone-950/40 p-4 sm:p-8">
+        <section role="dialog" aria-modal="true" aria-labelledby="create-organisation-title" className="my-auto w-full max-w-3xl rounded-2xl bg-white shadow-2xl">
+          <div className="flex items-start justify-between border-b border-stone-100 p-6">
+            <div><p className="text-xs font-bold tracking-[.16em] text-orange-600">MASTER DATA</p><h3 id="create-organisation-title" className="mt-1 text-xl font-semibold">Add organisation</h3><p className="mt-1 text-xs text-stone-500">The record and selected roles will be created with pending status.</p></div>
+            <button onClick={() => setShowCreate(false)} className="rounded-lg p-2 text-stone-400 hover:bg-stone-100" aria-label="Close"><X size={18} /></button>
+          </div>
+          <form onSubmit={submitOrganisation} className="space-y-6 p-6">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-sm font-medium text-stone-700 sm:col-span-2">Legal / registered name *
+                <input required maxLength={200} value={form.legalName} onChange={event => setForm(current => ({ ...current, legalName: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" placeholder="Registered legal name" />
+              </label>
+              <label className="text-sm font-medium text-stone-700">Trading name
+                <input maxLength={200} value={form.tradingName} onChange={event => setForm(current => ({ ...current, tradingName: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" placeholder="Public-facing business name" />
+              </label>
+              <label className="text-sm font-medium text-stone-700">Organisation type *
+                <select required value={form.organisationType} onChange={event => setForm(current => ({ ...current, organisationType: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-orange-400">
+                  {TYPE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <label className="text-sm font-medium text-stone-700">Legal form
+                <input value={form.legalForm} onChange={event => setForm(current => ({ ...current, legalForm: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" placeholder="e.g. Limited company" />
+              </label>
+              <label className="text-sm font-medium text-stone-700">Registration number
+                <input value={form.registrationNumber} onChange={event => setForm(current => ({ ...current, registrationNumber: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" />
+              </label>
+              <label className="text-sm font-medium text-stone-700">Tax identification number
+                <input value={form.taxNumber} onChange={event => setForm(current => ({ ...current, taxNumber: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" />
+              </label>
+              <label className="text-sm font-medium text-stone-700 sm:col-span-2">Website
+                <input type="url" value={form.website} onChange={event => setForm(current => ({ ...current, website: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" placeholder="https://" />
+              </label>
+            </div>
+
+            <div className="border-t border-stone-100 pt-5">
+              <p className="text-sm font-semibold text-stone-800">Business relationship *</p>
+              <p className="mt-1 text-xs text-stone-500">Choose one or both. A single organisation record can have both roles.</p>
+              <div className="mt-3 flex flex-wrap gap-3">
+                {['SUPPLIER', 'CUSTOMER'].map(role => <label key={role} className="flex cursor-pointer items-center gap-2 rounded-xl border border-stone-200 px-4 py-3 text-sm font-medium text-stone-700 hover:border-orange-300">
+                  <input type="checkbox" checked={form.roles.includes(role)} onChange={() => toggleRole(role)} className="accent-orange-600" />{titleCase(role)}
+                </label>)}
+              </div>
+            </div>
+
+            <div className="border-t border-stone-100 pt-5">
+              <p className="text-sm font-semibold text-stone-800">Primary contact <span className="font-normal text-stone-400">(optional)</span></p>
+              <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                <label className="text-sm font-medium text-stone-700">Contact name
+                  <input value={form.contactName} onChange={event => setForm(current => ({ ...current, contactName: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" />
+                </label>
+                <label className="text-sm font-medium text-stone-700">Email
+                  <input type="email" value={form.contactEmail} onChange={event => setForm(current => ({ ...current, contactEmail: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" />
+                </label>
+                <label className="text-sm font-medium text-stone-700">Phone
+                  <input type="tel" value={form.contactPhone} onChange={event => setForm(current => ({ ...current, contactPhone: event.target.value }))} className="mt-1.5 w-full rounded-xl border border-stone-200 px-3 py-2.5 font-normal outline-none focus:border-orange-400" placeholder="+255…" />
+                </label>
+              </div>
+              <p className="mt-2 text-[11px] text-stone-400">A contact name is required before the optional contact details are saved.</p>
+            </div>
+
+            {formError && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{formError}</div>}
+            <div className="flex flex-col-reverse justify-end gap-2 border-t border-stone-100 pt-5 sm:flex-row">
+              <button type="button" onClick={() => setShowCreate(false)} className="rounded-xl border border-stone-200 px-5 py-3 text-sm font-medium text-stone-600 hover:bg-stone-50">Cancel</button>
+              <button type="submit" disabled={saving || form.roles.length === 0} className="rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Saving organisation…' : 'Create pending organisation'}</button>
+            </div>
+          </form>
+        </section>
+      </div>}
+    </div>
+  );
+}
