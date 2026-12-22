@@ -27,6 +27,7 @@ DECLARE
   v_fingerprint text;
   v_request_id uuid;
   v_request_number text;
+  v_pending_decreases numeric(20,6);
 BEGIN
   IF v_actor IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
@@ -45,6 +46,7 @@ BEGIN
     RAISE EXCEPTION 'Valid stock scope, direction, positive quantity, reason, justification and idempotency key are required';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text,0));
   v_fingerprint := md5(concat_ws('|',p_stock_scope_id::text,
     coalesce(p_inventory_lot_id::text,''),p_adjustment_direction,
     p_adjustment_quantity::text,upper(btrim(p_reason_code)),btrim(p_justification)));
@@ -77,8 +79,13 @@ BEGIN
   END IF;
 
   IF p_adjustment_direction = 'DECREASE' THEN
-    IF p_adjustment_quantity > v_scope.available_quantity THEN
-      RAISE EXCEPTION 'Adjustment exceeds unreserved, non-quarantined available stock';
+    SELECT coalesce(sum(adjustment_quantity),0) INTO v_pending_decreases
+    FROM inventory.stock_adjustment_requests
+    WHERE stock_scope_id = p_stock_scope_id
+      AND adjustment_direction = 'DECREASE'
+      AND request_status IN ('PENDING','APPROVED');
+    IF p_adjustment_quantity + v_pending_decreases > v_scope.available_quantity THEN
+      RAISE EXCEPTION 'Adjustment plus pending approved requests exceeds unreserved, non-quarantined available stock';
     END IF;
     IF p_inventory_lot_id IS NOT NULL AND p_adjustment_quantity > (
       SELECT coalesce(sum(on_hand_quantity-reserved_quantity-quarantined_quantity),0)
@@ -103,7 +110,6 @@ BEGIN
   RETURN v_request_id;
 END;
 $function$;
-
 CREATE OR REPLACE FUNCTION public.list_inventory_adjustment_requests()
 RETURNS jsonb
 LANGUAGE plpgsql
