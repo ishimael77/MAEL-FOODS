@@ -106,6 +106,7 @@ declare
   v_existing sales.customer_invoice_requests%rowtype;
   v_first logistics.delivery_line_results%rowtype;
   v_result logistics.delivery_line_results%rowtype;
+  v_dispatch_line logistics.dispatch_lines%rowtype;
   v_delivery logistics.delivery_records%rowtype;
   v_dispatch logistics.dispatches%rowtype;
   v_order sales.sales_orders%rowtype;
@@ -146,6 +147,27 @@ begin
   where idempotency_key = p_idempotency_key;
 
   if found then
+    if not exists (
+      select 1 from sales.customer_invoices ci
+      where ci.customer_invoice_id=v_existing.customer_invoice_id
+        and ci.invoice_number=p_invoice_number
+    ) or (
+      select count(*) from sales.customer_invoice_line_deliveries cild
+      join sales.customer_invoice_lines cil on cil.customer_invoice_line_id=cild.customer_invoice_line_id
+      where cil.customer_invoice_id=v_existing.customer_invoice_id
+    ) <> cardinality(p_delivery_line_result_ids)
+    or exists (
+      select 1 from unnest(p_delivery_line_result_ids) x
+      where not exists (
+        select 1
+        from sales.customer_invoice_line_deliveries cild
+        join sales.customer_invoice_lines cil on cil.customer_invoice_line_id=cild.customer_invoice_line_id
+        where cil.customer_invoice_id=v_existing.customer_invoice_id
+          and cild.delivery_line_result_id=x
+      )
+    ) then
+      raise exception 'Idempotency key was already used for a different invoice request';
+    end if;
     return v_existing.customer_invoice_id;
   end if;
 
@@ -238,24 +260,20 @@ begin
     from logistics.delivery_line_results
     where delivery_line_result_id=v_result_id;
 
-    select dl.* into v_first
+    select dl.* into v_dispatch_line
     from logistics.delivery_line_results dlr
     join logistics.dispatch_lines dl on dl.dispatch_line_id=dlr.dispatch_line_id
     where dlr.delivery_line_result_id=v_result_id;
 
     select * into v_order_line
     from sales.sales_order_lines
-    where sales_order_line_id=v_first.sales_order_line_id
+    where sales_order_line_id=v_dispatch_line.sales_order_line_id
     for update;
 
     select coalesce(sum(cild.invoiced_quantity),0)
     into v_already_invoiced
     from sales.customer_invoice_line_deliveries cild
     where cild.delivery_line_result_id=v_result_id;
-
-    if v_already_invoiced + v_result.accepted_quantity > v_result.accepted_quantity then
-      raise exception 'Accepted delivery quantity has already been invoiced';
-    end if;
 
     v_qty := v_result.accepted_quantity - v_already_invoiced;
     if v_qty <= 0 then
