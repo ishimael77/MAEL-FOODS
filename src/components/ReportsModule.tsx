@@ -1,0 +1,39 @@
+import {useCallback,useEffect,useState} from 'react';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {RefreshCw,ChartNoAxesCombined,ShieldCheck} from 'lucide-react';
+type Row=Record<string,any>;type Props={supabase:SupabaseClient;permissions:string[]};
+const fmt=(n:unknown)=>Number(n||0).toLocaleString(undefined,{maximumFractionDigits:2});
+export default function ReportsModule({supabase,permissions}:Props){
+ const [sales,setSales]=useState<Row|null>(null),[inventory,setInventory]=useState<Row|null>(null),[finance,setFinance]=useState<Row|null>(null),[logistics,setLogistics]=useState<Row|null>(null),[governance,setGovernance]=useState<Row|null>(null);
+ const [loading,setLoading]=useState(true),[error,setError]=useState('');
+ const load=useCallback(async()=>{
+  setLoading(true);setError('');
+  const jobs:Array<Promise<void>>=[];
+  if(permissions.some(x=>['sales.orders.read','sales.quotations.read','sales.invoices.read','sales.payments.read'].includes(x)))jobs.push(supabase.rpc('list_sales_workspace').then(r=>{if(!r.error)setSales(r.data);else setError(v=>v||r.error.message)}));
+  if(permissions.some(x=>['inventory.stock.read','inventory.movements.read'].includes(x)))jobs.push(supabase.rpc('list_inventory_workspace').then(r=>{if(!r.error)setInventory(r.data);else setError(v=>v||r.error.message)}));
+  if(permissions.some(x=>['finance.reports.read','finance.journals.read','finance.reconciliation.read'].includes(x)))jobs.push(supabase.rpc('list_finance_workspace').then(r=>{if(!r.error)setFinance(r.data);else setError(v=>v||r.error.message)}));
+  if(permissions.some(x=>['logistics.dispatches.read','logistics.deliveries.read'].includes(x)))jobs.push(supabase.rpc('list_logistics_workspace').then(r=>{if(!r.error)setLogistics(r.data);else setError(v=>v||r.error.message)}));
+  if(permissions.some(x=>['governance.policies.read','governance.policies.manage','governance.policies.approve','governance.risks.read','governance.risks.manage'].includes(x)))jobs.push(supabase.rpc('list_governance_workspace').then(r=>{if(!r.error)setGovernance(r.data);else setError(v=>v||r.error.message)}));
+  await Promise.all(jobs);setLoading(false);
+ },[supabase,permissions]);
+ useEffect(()=>{void load()},[load]);
+ const salesOrders=sales?.orders||[],invoices=finance?.receivables||sales?.invoices||[],stock=inventory?.stock||[],dispatches=logistics?.dispatches||[],risks=governance?.risks||[];
+ const ar=invoices.reduce((s:number,x:Row)=>s+Number(x.outstanding_amount||0),0),inventoryValue=stock.reduce((s:number,x:Row)=>s+Number(x.inventory_value||0),0),ap=(finance?.payables||[]).reduce((s:number,x:Row)=>s+Number(x.total_outstanding||0),0);
+ const criticalRisks=risks.filter((x:Row)=>Number(x.residual_score)>=17).length;
+ const hasAny=!!(sales||inventory||finance||logistics||governance);
+ return <div className="space-y-5">
+  <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-widest text-orange-600">MANAGEMENT INFORMATION</p><h2 className="mt-2 text-2xl font-semibold">Reports & performance</h2><p className="mt-1 text-sm text-stone-500">Live operational and financial indicators from authorised source modules.</p></div><button onClick={()=>void load()} className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw size={15}/>Refresh</button></header>
+  {error&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Some report sources could not be loaded: {error}</p>}
+  {loading?<div className="rounded-xl border bg-white p-10 text-center text-sm text-stone-400">Preparing management report…</div>:!hasAny?<div className="rounded-xl border bg-white p-8 text-center text-sm text-stone-500">No reporting permissions are assigned to this role.</div>:<>
+   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Sales orders',salesOrders.length],['AR outstanding',fmt(ar)],['AP outstanding',fmt(ap)],['Inventory value',fmt(inventoryValue)],['Active stock lines',stock.length],['Dispatches',dispatches.length],['Open risks',risks.filter((x:Row)=>x.risk_status!=='CLOSED').length],['Critical residual risks',criticalRisks]].filter(x=>x[1]!==0||x[0]==='Sales orders').map(x=><div key={x[0]} className="rounded-xl border bg-white p-4"><p className="text-xs text-stone-500">{x[0]}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{x[1]}</p></div>)}</div>
+   <div className="grid gap-4 lg:grid-cols-2">
+    {finance&&<section className="rounded-xl border bg-white p-5"><h3 className="font-semibold">Working capital</h3><div className="mt-4 space-y-3">{[['Accounts receivable',ar],['Accounts payable',ap]].map(x=><div key={x[0]}><div className="mb-1 flex justify-between text-xs"><span>{x[0]}</span><strong>{fmt(x[1])}</strong></div><div className="h-2 overflow-hidden rounded-full bg-stone-100"><div className="h-full rounded-full bg-orange-500" style={{width:(Math.max(ar,ap)>0?Number(x[1])/Math.max(ar,ap)*100:0)+'%'}}/></div></div>)}</div><p className="mt-3 text-[11px] text-stone-400">Amounts are aggregated across currencies and are not a consolidated FX balance.</p></section>}
+    {inventory&&<section className="rounded-xl border bg-white p-5"><h3 className="font-semibold">Inventory control</h3><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-stone-50 p-3"><p className="text-xs text-stone-500">Available quantity</p><p className="mt-1 text-xl font-semibold">{fmt(stock.reduce((s:number,x:Row)=>s+Number(x.available_quantity||0),0))}</p></div><div className="rounded-lg bg-stone-50 p-3"><p className="text-xs text-stone-500">Quarantined quantity</p><p className="mt-1 text-xl font-semibold">{fmt(stock.reduce((s:number,x:Row)=>s+Number(x.quarantined_quantity||0),0))}</p></div></div><p className="mt-3 text-[11px] text-stone-400">Quantities are summed across different products and base units; interpret by product in Inventory.</p></section>}
+    {governance&&<section className="rounded-xl border bg-white p-5"><h3 className="font-semibold">Enterprise risk profile</h3><div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-lg bg-stone-50 p-3"><p className="text-xs text-stone-500">Risks registered</p><p className="mt-1 text-xl font-semibold">{risks.length}</p></div><div className="rounded-lg bg-stone-50 p-3"><p className="text-xs text-stone-500">Critical residual</p><p className="mt-1 text-xl font-semibold">{criticalRisks}</p></div></div><div className="mt-3 space-y-2">{risks.slice(0,5).map((r:Row)=><div key={r.risk_id} className="flex justify-between gap-3 text-xs"><span>{r.risk_title}</span><strong>{r.residual_score} · {r.risk_status}</strong></div>)}</div></section>}
+    {sales&&<section className="rounded-xl border bg-white p-5"><h3 className="font-semibold">Sales order pipeline</h3><div className="mt-4 space-y-2">{Object.entries(salesOrders.reduce((a:Record<string,number>,x:Row)=>{a[x.order_status]=(a[x.order_status]||0)+1;return a},{})).map(([k,v])=><div key={k} className="flex justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs"><span>{k}</span><strong>{v}</strong></div>)}</div>{!salesOrders.length&&<p className="mt-3 text-xs text-stone-400">No sales orders recorded.</p>}</section>}
+   </div>
+  </>}
+  <div className="flex items-start gap-3 rounded-xl border bg-stone-50 p-4 text-xs leading-5 text-stone-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-700"/><p>Reports respect each source module's permissions. Cross-currency totals are shown as separate operational indicators and are not added into a false consolidated financial figure. Board reporting should use an approved FX translation policy and validated reporting periods.</p></div>
+  <p className="flex items-center gap-2 text-xs text-stone-400"><ChartNoAxesCombined size={14}/>Figures refresh from source records and are not manually entered report totals.</p>
+ </div>;
+}
