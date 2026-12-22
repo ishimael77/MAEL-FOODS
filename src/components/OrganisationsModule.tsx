@@ -81,6 +81,11 @@ export default function OrganisationsModule({ supabase }: Props) {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState(initialForm);
+  const [selectedDetail, setSelectedDetail] = useState<any>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [contactForm, setContactForm] = useState({ name: '', title: '', department: '', email: '', phone: '', type: 'GENERAL', primary: false, authorised: false });
+  const [contactSaving, setContactSaving] = useState(false);
 
   const loadOrganisations = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -121,6 +126,41 @@ export default function OrganisationsModule({ supabase }: Props) {
     customers: organisations.filter(item => item.roles.some(role => role.role_code === 'CUSTOMER')).length,
     pending: organisations.filter(item => item.organisation_status === 'PENDING' || item.organisation_status === 'UNDER_REVIEW').length,
   }), [organisations]);
+
+  async function openDetails(item: Organisation) {
+    setDetailLoading(true);
+    setDetailError('');
+    setSelectedDetail({ organisation: item, roles: [], contacts: [], addresses: [], verifications: [], agreements: [] });
+    const { data, error: requestError } = await supabase.rpc('get_organisation_detail', { p_organisation_id: item.organisation_id });
+    if (requestError) setDetailError(requestError.message || 'Unable to load organisation details.');
+    else setSelectedDetail(data);
+    setDetailLoading(false);
+  }
+
+  async function addContact(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedDetail?.organisation?.organisation_id) return;
+    setContactSaving(true);
+    setDetailError('');
+    const { error: requestError } = await supabase.rpc('add_organisation_contact', {
+      p_organisation_id: selectedDetail.organisation.organisation_id,
+      p_contact_name: contactForm.name.trim(),
+      p_job_title: contactForm.title.trim() || null,
+      p_department_name: contactForm.department.trim() || null,
+      p_email_address: contactForm.email.trim() || null,
+      p_phone_number: contactForm.phone.trim() || null,
+      p_contact_type: contactForm.type,
+      p_is_primary: contactForm.primary,
+      p_is_authorised_contact: contactForm.authorised,
+    });
+    if (requestError) setDetailError(requestError.message || 'Contact could not be saved.');
+    else {
+      setContactForm({ name: '', title: '', department: '', email: '', phone: '', type: 'GENERAL', primary: false, authorised: false });
+      await openDetails(selectedDetail.organisation);
+      await loadOrganisations(true);
+    }
+    setContactSaving(false);
+  }
 
   function toggleRole(role: string) {
     setForm(current => ({
@@ -233,7 +273,7 @@ export default function OrganisationsModule({ supabase }: Props) {
                   <td className="px-5 py-4">
                     <p className="text-sm font-semibold text-stone-900">{item.trading_name || item.legal_name}</p>
                     {item.trading_name && <p className="mt-0.5 text-xs text-stone-500">{item.legal_name}</p>}
-                    <p className="mt-1 font-mono text-[11px] text-stone-400">{item.organisation_code}</p>
+                    <p className="mt-1 font-mono text-[11px] text-stone-400">{item.organisation_code}</p><button onClick={() => void openDetails(item)} className="mt-2 text-xs font-semibold text-orange-700 hover:text-orange-800">View full record →</button>
                   </td>
                   <td className="px-5 py-4"><div className="flex flex-wrap gap-1.5">{item.roles.map(role => <span key={role.role_code} className="rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-medium text-orange-700">{titleCase(role.role_code)}</span>)}</div><p className="mt-1 text-[11px] text-stone-400">{titleCase(item.organisation_type)}</p></td>
                   <td className="px-5 py-4">
@@ -313,6 +353,57 @@ export default function OrganisationsModule({ supabase }: Props) {
               <button type="submit" disabled={saving || form.roles.length === 0} className="rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50">{saving ? 'Saving organisation…' : 'Create pending organisation'}</button>
             </div>
           </form>
+        </section>
+      </div>}
+
+      {selectedDetail && <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-stone-950/40 p-4 sm:p-8">
+        <section role="dialog" aria-modal="true" aria-labelledby="organisation-detail-title" className="my-auto w-full max-w-5xl rounded-2xl bg-white shadow-2xl">
+          <div className="flex items-start justify-between border-b border-stone-100 p-6">
+            <div><p className="text-xs font-bold tracking-[.16em] text-orange-600">ORGANISATION MASTER RECORD</p><h3 id="organisation-detail-title" className="mt-1 text-2xl font-semibold">{selectedDetail.organisation?.trading_name || selectedDetail.organisation?.legal_name}</h3><p className="mt-1 font-mono text-xs text-stone-400">{selectedDetail.organisation?.organisation_code}</p></div>
+            <button onClick={() => { setSelectedDetail(null); setDetailError(''); }} className="rounded-lg p-2 text-stone-400 hover:bg-stone-100" aria-label="Close details"><X size={18} /></button>
+          </div>
+          <div className="space-y-6 p-6">
+            {detailLoading && <p className="text-sm text-stone-500">Loading full organisation record…</p>}
+            {detailError && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{detailError}</div>}
+            {!detailLoading && selectedDetail.organisation && <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">Legal name</p><p className="mt-1 text-sm font-semibold">{selectedDetail.organisation.legal_name}</p></div>
+                <div className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">Registration number</p><p className="mt-1 text-sm font-semibold">{selectedDetail.organisation.registration_number || 'Not recorded'}</p></div>
+                <div className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">TIN</p><p className="mt-1 text-sm font-semibold">{selectedDetail.organisation.tax_identification_number || 'Not recorded'}</p></div>
+              </div>
+              <div className="grid gap-5 lg:grid-cols-2">
+                <section className="rounded-xl border border-stone-200 p-4">
+                  <div className="mb-3 flex items-center justify-between"><h4 className="font-semibold">Contacts ({selectedDetail.contacts?.length || 0})</h4></div>
+                  <div className="space-y-3">
+                    {(selectedDetail.contacts || []).map((contact: any) => <div key={contact.organisation_contact_id} className="rounded-lg bg-stone-50 p-3"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold">{contact.contact_name}</p>{contact.is_primary && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">Primary</span>}{contact.is_authorised_contact && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Authorised</span>}</div><p className="mt-1 text-xs text-stone-500">{contact.job_title || contact.contact_type} · {contact.email_address || 'No email'} · {contact.phone_number || 'No phone'}</p></div>)}
+                    {(!selectedDetail.contacts || selectedDetail.contacts.length === 0) && <p className="text-xs text-stone-400">No contacts recorded.</p>}
+                  </div>
+                  <form onSubmit={addContact} className="mt-4 space-y-3 border-t border-stone-100 pt-4">
+                    <p className="text-sm font-semibold">Add contact</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input required value={contactForm.name} onChange={e => setContactForm(v => ({...v,name:e.target.value}))} placeholder="Full name *" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={contactForm.title} onChange={e => setContactForm(v => ({...v,title:e.target.value}))} placeholder="Job title" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input type="email" value={contactForm.email} onChange={e => setContactForm(v => ({...v,email:e.target.value}))} placeholder="Email" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={contactForm.phone} onChange={e => setContactForm(v => ({...v,phone:e.target.value}))} placeholder="Phone" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <select value={contactForm.type} onChange={e => setContactForm(v => ({...v,type:e.target.value}))} className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm"><option value="GENERAL">General</option><option value="SALES">Sales</option><option value="PROCUREMENT">Procurement</option><option value="FINANCE">Finance</option><option value="OPERATIONS">Operations</option><option value="MANAGEMENT">Management</option><option value="LEGAL">Legal</option><option value="OTHER">Other</option></select>
+                      <label className="flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={contactForm.primary} onChange={e => setContactForm(v => ({...v,primary:e.target.checked}))} className="accent-orange-600" /> Set as primary contact</label>
+                      <label className="flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={contactForm.authorised} onChange={e => setContactForm(v => ({...v,authorised:e.target.checked}))} className="accent-orange-600" /> Authorised representative</label>
+                    </div>
+                    <button disabled={contactSaving} className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{contactSaving ? 'Saving…' : 'Save contact'}</button>
+                  </form>
+                </section>
+                <section className="rounded-xl border border-stone-200 p-4">
+                  <h4 className="mb-3 font-semibold">Addresses ({selectedDetail.addresses?.length || 0})</h4>
+                  <div className="space-y-3">{(selectedDetail.addresses || []).map((address: any) => <div key={address.organisation_address_id} className="rounded-lg bg-stone-50 p-3"><div className="flex items-center gap-2"><p className="text-sm font-semibold">{titleCase(address.address_type)}</p>{address.is_primary && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">Primary</span>}</div><p className="mt-1 text-xs text-stone-500">{[address.building_name,address.street_address,address.ward,address.postal_code,address.po_box].filter(Boolean).join(', ') || 'Address details not recorded'} · Country ID: {address.country_id}</p></div>)}{(!selectedDetail.addresses || selectedDetail.addresses.length === 0) && <p className="text-xs text-stone-400">No addresses recorded.</p>}</div>
+                </section>
+              </div>
+              <div className="grid gap-5 lg:grid-cols-3">
+                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Business roles</h4>{(selectedDetail.roles || []).map((role: any) => <p key={role.organisation_role_id} className="mt-2 text-sm">{titleCase(role.role_code)} · <span className="text-stone-500">{titleCase(role.role_status)}</span></p>)}</section>
+                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Verification records</h4><p className="mt-2 text-sm text-stone-600">{selectedDetail.verifications?.length || 0} record(s)</p>{(selectedDetail.verifications || []).map((item: any) => <p key={item.organisation_verification_id} className="mt-1 text-xs text-stone-500">{titleCase(item.verification_type)} · {titleCase(item.verification_status)}</p>)}</section>
+                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Agreements</h4><p className="mt-2 text-sm text-stone-600">{selectedDetail.agreements?.length || 0} record(s)</p>{(selectedDetail.agreements || []).map((item: any) => <p key={item.organisation_agreement_id} className="mt-1 text-xs text-stone-500">{item.agreement_title} · {titleCase(item.agreement_status)}</p>)}</section>
+              </div>
+            </>}
+          </div>
         </section>
       </div>}
     </div>
