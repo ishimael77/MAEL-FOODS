@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - name: Reconcile npm lockfile after dependency changes
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix --ignore-scripts --no-fund
       - name: Commit generated lockfile when dependencies changed
         run: |
           git config user.name "github-actions[bot]"
