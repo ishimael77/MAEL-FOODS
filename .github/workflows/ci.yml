@@ -9,7 +9,7 @@ on:
       - foundation/mael-ems-rebuild
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   validate:
@@ -24,12 +24,15 @@ jobs:
           cache: npm
       - name: Reconcile npm lockfile after dependency changes
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Publish generated lockfile for repository reconciliation
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-lockfile-generated
-          path: package-lock.json
-          if-no-files-found: error
+      - name: Commit generated lockfile when dependencies changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- package-lock.json; then
+            git add package-lock.json
+            git commit -m "chore: sync npm lockfile [skip ci]"
+            git push
+          fi
       - name: Install locked dependencies
         run: npm ci
       - name: TypeScript validation
