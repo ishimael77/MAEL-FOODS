@@ -4,7 +4,7 @@
 
 - Repository: ishimael77/MAEL-FOODS
 - Implementation branch: foundation/mael-ems-rebuild
-- Current branch head at this review: c1d8ef7be25dc83abcd05b97ed00ff6bf39528d7
+- Current branch head at this review: 749326f717a8e3981e8a6ed029c3208e1b518869
 - GitHub Actions run 51027622446 completed successfully.
 - TypeScript validation and Vite production build passed.
 - npm audit reported zero vulnerabilities at the time of the run.
@@ -38,7 +38,7 @@
 - Existing Vercel project: mael-foods.
 - Production still points to the existing main-branch deployment; no production cutover has occurred.
 - A READY preview exists for commit df114e2ff9a8cc90605ccf09c2e9512ca0422298.
-- That preview is six commits behind the current branch head and does not include the latest document/settings screens. A new latest-commit preview has not been created because the deployment API previously hit the Hobby daily deployment limit.
+- That preview is twelve commits behind the current branch head and does not include the latest document/settings screens. A new latest-commit preview has not been created because the deployment API previously hit the Hobby daily deployment limit.
 - The existing production application must remain intact until a current preview is built, authenticated end-to-end testing passes, and cutover is approved.
 
 ## Operational go-live blockers
