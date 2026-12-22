@@ -9,7 +9,7 @@ on:
       - foundation/mael-ems-rebuild
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   validate:
@@ -22,19 +22,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Reconcile npm lockfile after dependency changes
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix --ignore-scripts --no-fund
-      - name: Commit generated lockfile when dependencies changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- package-lock.json; then
-            git add package-lock.json
-            git commit -m "chore: sync npm lockfile [skip ci]"
-            git push
-          fi
       - name: Install locked dependencies
         run: npm ci
       - name: Generate dependency security audit
@@ -45,7 +32,7 @@ jobs:
           name: npm-security-audit
           path: npm-audit.json
           if-no-files-found: error
-      - name: TypeScript validation
-        run: npm run lint
-      - name: Production build
+      - name: Enforce dependency security threshold
+        run: npm audit --audit-level=high
+      - name: TypeScript validation and production build
         run: npm run build
