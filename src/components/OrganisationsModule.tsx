@@ -239,9 +239,11 @@ export default function OrganisationsModule({ supabase }: Props) {
   }
 
   async function openVerificationDocument(path: string) {
+    const tab = window.open('about:blank', '_blank');
     const { data, error: requestError } = await supabase.storage.from('organisation-verification-documents').createSignedUrl(path, 60);
-    if (requestError || !data?.signedUrl) { setDetailError(requestError?.message || 'Could not create a secure document link.'); return; }
-    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    if (requestError || !data?.signedUrl) { tab?.close(); setDetailError(requestError?.message || 'Could not create a secure document link.'); return; }
+    if (tab) tab.location.href = data.signedUrl;
+    else window.location.assign(data.signedUrl);
   }
 
   async function reviewVerification(id: string, decision: 'VERIFIED' | 'REJECTED') {
