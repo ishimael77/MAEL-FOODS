@@ -33,7 +33,7 @@ const MODULES: ModuleItem[] = [
   { id: 'procurement', label: 'Procurement', description: 'Suppliers, requisitions, purchase orders and bills', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'inventory', label: 'Inventory & Warehouses', description: 'Lots, stock, reservations and valuation', icon: Boxes, group: 'OPERATIONS', state: 'foundation' },
   { id: 'logistics', label: 'Logistics', description: 'Dispatches, transport and proof of delivery', icon: Truck, group: 'OPERATIONS', state: 'building' },
-  { id: 'finance', label: 'Finance', description: 'Cash, bank, payables, receivables and ledger', icon: Wallet, group: 'CONTROL', state: 'building' },
+  { id: 'finance', label: 'Finance', description: 'Cash, bank, payables, receivables and ledger', icon: Wallet, group: 'CONTROL', state: 'foundation' },
   { id: 'people', label: 'People & Organisation', description: 'Employees, departments and access assignments', icon: Users, group: 'CONTROL', state: 'building' },
   { id: 'governance', label: 'Governance & Risk', description: 'Approvals, delegated authority, risk and audit', icon: ShieldCheck, group: 'CONTROL', state: 'building' },
   { id: 'reports', label: 'Reports & Analytics', description: 'Management reporting and performance indicators', icon: BarChart3, group: 'INSIGHT', state: 'building' },
