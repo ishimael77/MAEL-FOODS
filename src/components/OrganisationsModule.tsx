@@ -133,6 +133,10 @@ export default function OrganisationsModule({ supabase }: Props) {
 
   async function submitOrganisation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if ((form.contactEmail.trim() || form.contactPhone.trim()) && !form.contactName.trim()) {
+      setFormError('Enter the contact name before adding an email address or phone number.');
+      return;
+    }
     setSaving(true);
     setFormError('');
     setNotice('');
