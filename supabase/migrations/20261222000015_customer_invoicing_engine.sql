@@ -280,6 +280,15 @@ begin
       raise exception 'No uninvoiced accepted quantity remains';
     end if;
 
+    if (
+      select coalesce(sum(cild.invoiced_quantity),0)
+      from sales.customer_invoice_line_deliveries cild
+      join sales.customer_invoice_lines cil on cil.customer_invoice_line_id=cild.customer_invoice_line_id
+      where cil.sales_order_line_id=v_order_line.sales_order_line_id
+    ) + v_qty > v_order_line.ordered_quantity then
+      raise exception 'Cumulative invoiced quantity would exceed the sales order line quantity';
+    end if;
+
     v_subtotal := round(v_qty * v_order_line.unit_price, 4);
     v_discount := round(v_order_line.discount_amount * v_qty / v_order_line.ordered_quantity, 4);
     v_tax := round(v_order_line.tax_amount * v_qty / v_order_line.ordered_quantity, 4);
