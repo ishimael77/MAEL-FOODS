@@ -109,7 +109,7 @@ begin
  select * into v_qi from procurement.quality_inspections where quality_inspection_id=v_il.quality_inspection_id;
  if v_qi.review_status<>'APPROVED' or v_qi.inspection_status not in('SUBMITTED','REVIEWED') then raise exception 'Inspection must be independently reviewed and approved'; end if;
  if v_qi.inspector_id=v_user or v_qi.submitted_by=v_user or v_qi.reviewed_by=v_user then raise exception 'Inspector, submitter and reviewer cannot apply the stock release'; end if;
- select * into v_grl from procurement.goods_receipt_lines where goods_receipt_line_id=v_il.goods_receipt_line_id for update;
+ select * into v_grl from procurement.goods_receipt_lines where goods_receipt_line_id=v_il.goods_receipt_line_id for update; perform pg_advisory_xact_lock(hashtextextended(v_grl.goods_receipt_line_id::text,0));
  select * into v_gr from procurement.goods_receipts where goods_receipt_id=v_grl.goods_receipt_id for update;
  v_wh:=(v_gr.receiving_site_snapshot->>'warehouse_id')::uuid; v_quarantine_location:=(v_gr.receiving_site_snapshot->>'storage_location_id')::uuid;
  if v_wh is null or v_quarantine_location is null then raise exception 'Receipt is missing its quarantine warehouse/location snapshot'; end if;
