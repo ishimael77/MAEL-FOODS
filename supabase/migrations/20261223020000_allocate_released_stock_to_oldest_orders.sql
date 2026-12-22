@@ -1,4 +1,4 @@
--- Allocate newly released saleable quantities to the oldest eligible confirmed customer orders.
+-- Allocate all available saleable stock in FEFO order to the oldest eligible confirmed customer orders.
 CREATE OR REPLACE FUNCTION inventory.allocate_released_lot_to_oldest_orders(p_inventory_lot_id uuid, p_storage_location_id uuid, p_quantity numeric, p_actor_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -8,41 +8,40 @@ AS $function$
 declare
  v_lot inventory.inventory_lots%rowtype; v_scope inventory.stock_scopes%rowtype;
  v_balance inventory.lot_balances%rowtype; v_order record; v_res uuid;
- v_remaining numeric(20,6); v_available numeric(20,6); v_take numeric(20,6);
- v_allocated numeric(20,6):=0; v_order_count integer:=0;
+ v_remaining numeric(20,6); v_available numeric(20,6); v_lot_available numeric(20,6); v_take numeric(20,6);
+ v_allocated numeric(20,6):=0; v_line_count integer:=0;
 begin
  if p_quantity is null or p_quantity<=0 or p_inventory_lot_id is null or p_storage_location_id is null or p_actor_id is null then raise exception 'Valid released stock allocation inputs are required'; end if;
  select * into v_lot from inventory.inventory_lots where inventory_lot_id=p_inventory_lot_id for update;
  if not found or v_lot.lot_status<>'AVAILABLE' or v_lot.quality_status not in('APPROVED','CONDITIONAL') or (v_lot.expiry_date is not null and v_lot.expiry_date<current_date) then
-  return jsonb_build_object('allocated_quantity',0,'orders_touched',0,'reason','Lot is not eligible for allocation');
+  return jsonb_build_object('allocated_quantity',0,'order_lines_touched',0,'reason','Lot is not eligible for allocation');
  end if;
  select * into v_scope from inventory.stock_scopes where product_id=v_lot.product_id and warehouse_id=v_lot.warehouse_id and product_variant_id is not distinct from v_lot.product_variant_id for update;
  if not found then raise exception 'Stock scope missing for released lot'; end if;
- select * into v_balance from inventory.lot_balances where inventory_lot_id=p_inventory_lot_id and storage_location_id=p_storage_location_id for update;
- if not found then raise exception 'Released lot balance missing at destination'; end if;
- v_available:=least(p_quantity,v_balance.on_hand_quantity-v_balance.reserved_quantity-v_balance.quarantined_quantity);
- if v_available<=0 then return jsonb_build_object('allocated_quantity',0,'orders_touched',0,'reason','No unreserved released quantity'); end if;
+ select coalesce(sum(b.on_hand_quantity-b.reserved_quantity-b.quarantined_quantity),0) into v_available
+ from inventory.lot_balances b join inventory.inventory_lots l on l.inventory_lot_id=b.inventory_lot_id
+ join logistics.storage_locations sl on sl.storage_location_id=b.storage_location_id
+ join logistics.warehouse_zones z on z.warehouse_zone_id=sl.warehouse_zone_id
+ where l.product_id=v_lot.product_id and l.product_variant_id is not distinct from v_lot.product_variant_id
+  and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status in('APPROVED','CONDITIONAL')
+  and (l.expiry_date is null or l.expiry_date>=current_date) and sl.location_status='ACTIVE' and z.zone_status='ACTIVE'
+  and b.on_hand_quantity-b.reserved_quantity-b.quarantined_quantity>0;
+ if v_available<=0 then return jsonb_build_object('allocated_quantity',0,'order_lines_touched',0,'reason','No unreserved saleable stock'); end if;
  for v_order in
   select so.sales_order_id,sol.sales_order_line_id,sol.ordered_quantity,
-   coalesce((select sum(a.allocated_quantity-a.released_quantity)
-    from inventory.stock_reservation_allocations a
+   coalesce((select sum(a.allocated_quantity-a.released_quantity) from inventory.stock_reservation_allocations a
     where a.sales_order_line_id=sol.sales_order_line_id and a.allocation_status<>'RELEASED'),0) already_committed
-  from sales.sales_orders so
-  join sales.sales_order_lines sol on sol.sales_order_id=so.sales_order_id
-  where so.order_status='CONFIRMED'
-   and so.credit_status_snapshot in('WITHIN_LIMIT','EXCEPTION_APPROVED')
-   and sol.product_id=v_lot.product_id
-   and sol.product_variant_id is not distinct from v_lot.product_variant_id
-   and sol.ordered_quantity>coalesce((select sum(a.allocated_quantity-a.released_quantity)
-    from inventory.stock_reservation_allocations a
+  from sales.sales_orders so join sales.sales_order_lines sol on sol.sales_order_id=so.sales_order_id
+  where so.order_status='CONFIRMED' and so.credit_status_snapshot in('WITHIN_LIMIT','EXCEPTION_APPROVED')
+   and sol.product_id=v_lot.product_id and sol.product_variant_id is not distinct from v_lot.product_variant_id
+   and sol.ordered_quantity>coalesce((select sum(a.allocated_quantity-a.released_quantity) from inventory.stock_reservation_allocations a
     where a.sales_order_line_id=sol.sales_order_line_id and a.allocation_status<>'RELEASED'),0)
   order by so.order_date,so.confirmed_at nulls last,so.created_at,so.sales_order_number,sol.line_no
   for update of so,sol
  loop
   exit when v_available<=0;
   v_remaining:=greatest(0,v_order.ordered_quantity-v_order.already_committed);
-  v_take:=least(v_remaining,v_available);
-  if v_take<=0 then continue; end if;
+  if v_remaining<=0 then continue; end if;
   select stock_reservation_id into v_res from inventory.stock_reservations
   where sales_order_id=v_order.sales_order_id and warehouse_id=v_lot.warehouse_id
    and reservation_status in('ACTIVE','PARTIALLY_RELEASED')
@@ -52,17 +51,32 @@ begin
    values('RSV-'||upper(substr(replace(gen_random_uuid()::text,'-',''),1,16)),v_order.sales_order_id,v_lot.warehouse_id,'ACTIVE',p_actor_id)
    returning stock_reservation_id into v_res;
   end if;
-  insert into inventory.stock_reservation_allocations(stock_reservation_id,sales_order_line_id,stock_scope_id,inventory_lot_id,storage_location_id,allocated_quantity,consumed_quantity,released_quantity,allocation_status)
-  values(v_res,v_order.sales_order_line_id,v_scope.stock_scope_id,p_inventory_lot_id,p_storage_location_id,v_take,0,0,'ACTIVE');
-  update inventory.lot_balances set reserved_quantity=reserved_quantity+v_take,updated_at=now()
-  where inventory_lot_id=p_inventory_lot_id and storage_location_id=p_storage_location_id;
-  update inventory.stock_scopes set reserved_quantity=reserved_quantity+v_take,updated_at=now()
-  where stock_scope_id=v_scope.stock_scope_id;
-  update inventory.stock_reservations set reservation_status='ACTIVE' where stock_reservation_id=v_res;
-  v_available:=v_available-v_take; v_allocated:=v_allocated+v_take; v_order_count:=v_order_count+1;
+  for v_balance in
+   select b.* from inventory.lot_balances b join inventory.inventory_lots l on l.inventory_lot_id=b.inventory_lot_id
+   join logistics.storage_locations sl on sl.storage_location_id=b.storage_location_id
+   join logistics.warehouse_zones z on z.warehouse_zone_id=sl.warehouse_zone_id
+   where l.product_id=v_lot.product_id and l.product_variant_id is not distinct from v_lot.product_variant_id
+    and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status in('APPROVED','CONDITIONAL')
+    and (l.expiry_date is null or l.expiry_date>=current_date) and sl.location_status='ACTIVE' and z.zone_status='ACTIVE'
+    and b.on_hand_quantity-b.reserved_quantity-b.quarantined_quantity>0
+   order by l.expiry_date nulls last,l.received_date,b.inventory_lot_id,b.storage_location_id
+   for update of b
+  loop
+   exit when v_remaining<=0 or v_available<=0;
+   v_lot_available:=v_balance.on_hand_quantity-v_balance.reserved_quantity-v_balance.quarantined_quantity;
+   v_take:=least(v_remaining,v_available,v_lot_available);
+   if v_take<=0 then continue; end if;
+   insert into inventory.stock_reservation_allocations(stock_reservation_id,sales_order_line_id,stock_scope_id,inventory_lot_id,storage_location_id,allocated_quantity,consumed_quantity,released_quantity,allocation_status)
+   values(v_res,v_order.sales_order_line_id,v_scope.stock_scope_id,v_balance.inventory_lot_id,v_balance.storage_location_id,v_take,0,0,'ACTIVE');
+   update inventory.lot_balances set reserved_quantity=reserved_quantity+v_take,updated_at=now() where lot_balance_id=v_balance.lot_balance_id;
+   update inventory.stock_scopes set reserved_quantity=reserved_quantity+v_take,updated_at=now() where stock_scope_id=v_scope.stock_scope_id;
+   update inventory.stock_reservations set reservation_status='ACTIVE' where stock_reservation_id=v_res;
+   v_remaining:=v_remaining-v_take; v_available:=v_available-v_take; v_allocated:=v_allocated+v_take;
+  end loop;
+  if v_remaining<v_order.ordered_quantity-v_order.already_committed then v_line_count:=v_line_count+1; end if;
   v_res:=null;
  end loop;
- return jsonb_build_object('allocated_quantity',v_allocated,'orders_touched',v_order_count,'warehouse_id',v_lot.warehouse_id,'inventory_lot_id',p_inventory_lot_id);
+ return jsonb_build_object('allocated_quantity',v_allocated,'order_lines_touched',v_line_count,'warehouse_id',v_lot.warehouse_id,'product_id',v_lot.product_id);
 end;$function$
 
 revoke all on function inventory.allocate_released_lot_to_oldest_orders(uuid,uuid,numeric,uuid) from public,anon,authenticated;
