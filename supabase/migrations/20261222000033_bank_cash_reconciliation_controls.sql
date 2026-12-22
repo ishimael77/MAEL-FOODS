@@ -205,7 +205,7 @@ begin
  if not found then raise exception 'Supplier payment journal build event not found'; end if;
  select * into v_journal from finance.journal_entries
  where journal_id=v_payment_event.journal_id and journal_status='POSTED';
- if not found then raise exception 'Supplier payment journal must be posted before reconciliation';
+ if not found then raise exception 'Supplier payment journal must be posted before reconciliation'; end if;
 
  select coalesce(sum(jl.original_credit_amount),0) into v_gl_credit
  from finance.journal_lines jl
