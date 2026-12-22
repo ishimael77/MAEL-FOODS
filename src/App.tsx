@@ -12,6 +12,7 @@ import ProductCatalogueModule from './components/ProductCatalogueModule';
 import SupplierProductPricingModule from './components/SupplierProductPricingModule';
 import ProcurementModule from './components/ProcurementModule';
 import InventoryModule from './components/InventoryModule';
+import SalesModule from './components/SalesModule';
 
 type ModuleItem = {
   id: string;
@@ -24,7 +25,7 @@ type ModuleItem = {
 
 const MODULES: ModuleItem[] = [
   { id: 'dashboard', label: 'Overview', description: 'Company-wide operating position', icon: LayoutDashboard, group: 'WORKSPACE', state: 'foundation' },
-  { id: 'sales', label: 'Sales & Customers', description: 'Customers, quotations, orders and receivables', icon: ShoppingCart, group: 'COMMERCIAL', state: 'building' },
+  { id: 'sales', label: 'Sales & Customers', description: 'Customers, quotations, orders and receivables', icon: ShoppingCart, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'organisations', label: 'Organisations', description: 'Suppliers, customers, contacts and verification', icon: Building2, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'catalogue', label: 'Product Catalogue', description: 'Products, categories, variants and handling rules', icon: Package, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'supplier-pricing', label: 'Supplier Products & Pricing', description: 'Supplier capabilities, costs and price reviews', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
@@ -273,7 +274,7 @@ export default function App() {
               </div>
             </section>
             <p className="mt-8 text-xs leading-5 text-stone-400">Live financial and inventory KPIs are intentionally not fabricated. They will appear after secure reporting views and verified operational transactions are connected.</p>
-          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : active === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : active === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : active === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
+          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : active === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : active === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : active === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : active === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><selected.icon size={22} /></div>
             <p className="mt-6 text-xs font-bold tracking-[.16em] text-orange-600">{selected.group}</p>
             <h2 className="mt-2 text-3xl font-semibold">{selected.label}</h2>
