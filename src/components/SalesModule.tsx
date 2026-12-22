@@ -1,16 +1,40 @@
 import {useCallback,useEffect,useState} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
+import type {FormEvent} from 'react';
 import {RefreshCw,ShoppingCart,ShieldCheck} from 'lucide-react';
 type Row=Record<string,any>;
 type Data={customers:Row[];quotations:Row[];orders:Row[];invoices:Row[];payments:Row[]};
-type Props={supabase:SupabaseClient;permissions:string[]};
+type Props={supabase:SupabaseClient;permissions:string[];userId:string};
 const fmt=(n:unknown)=>Number(n||0).toLocaleString(undefined,{maximumFractionDigits:2});
-export default function SalesModule({supabase,permissions}:Props){
+export default function SalesModule({supabase,permissions,userId}:Props){
  const [data,setData]=useState<Data>({customers:[],quotations:[],orders:[],invoices:[],payments:[]});
- const [loading,setLoading]=useState(true),[error,setError]=useState(''),[search,setSearch]=useState(''),[tab,setTab]=useState('orders');
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[search,setSearch]=useState(''),[tab,setTab]=useState('orders');
+ const [quoteOpen,setQuoteOpen]=useState(false),[quoteCustomer,setQuoteCustomer]=useState(''),[quoteRefs,setQuoteRefs]=useState<Row|null>(null),[taxCodes,setTaxCodes]=useState<Row[]>([]),[quoteCurrency,setQuoteCurrency]=useState('TZS'),[quoteValidUntil,setQuoteValidUntil]=useState(''),[quoteReference,setQuoteReference]=useState(''),[quoteNotes,setQuoteNotes]=useState(''),[quoteBusy,setQuoteBusy]=useState(false),[quoteReason,setQuoteReason]=useState(''),[sentReference,setSentReference]=useState('');
+ const [quoteLines,setQuoteLines]=useState([{key:crypto.randomUUID(),product_id:'',pricing_reference_id:'',tax_code_id:'',quantity:'1',unit_id:'',price_source:''}]);
  const canQuote=permissions.includes('sales.quotations.read'),canOrder=permissions.includes('sales.orders.read'),canInvoice=permissions.includes('sales.invoices.read'),canPayment=permissions.includes('sales.payments.read');
+ const canCreateQuote=permissions.includes('sales.quotations.create'),canSubmitQuote=permissions.includes('sales.quotations.submit'),canApproveQuote=permissions.includes('sales.quotations.approve'),canSendQuote=permissions.includes('sales.quotations.send');
  const load=useCallback(async()=>{setLoading(true);setError('');const r=await supabase.rpc('list_sales_workspace');if(r.error)setError(r.error.message);else setData({customers:r.data?.customers||[],quotations:r.data?.quotations||[],orders:r.data?.orders||[],invoices:r.data?.invoices||[],payments:r.data?.payments||[]});setLoading(false)},[supabase]);
  useEffect(()=>{void load()},[load]);
+ async function loadQuoteReferences(customerId:string){
+  setQuoteCustomer(customerId);setQuoteRefs(null);setError('');
+  const [r,t]=await Promise.all([supabase.rpc('list_customer_quote_reference_data',{p_customer_organisation_id:customerId}),supabase.rpc('list_active_customer_tax_codes')]);
+  if(r.error)setError(r.error.message);else setQuoteRefs(r.data);
+  if(t.error)setError(v=>v||t.error.message);else setTaxCodes(t.data||[]);
+ }
+ async function openQuotation(){
+  setQuoteOpen(true);setQuoteRefs(null);setTaxCodes([]);setError('');setNotice('');
+  const customer=data.customers[0]?.organisation_id||'';setQuoteCustomer(customer);if(customer)await loadQuoteReferences(customer);
+ }
+ async function createQuotation(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();setQuoteBusy(true);setError('');
+  const lines=quoteLines.map(l=>({product_id:l.product_id,product_variant_id:null,unit_id:l.unit_id,quantity:Number(l.quantity),price_source:l.price_source,pricing_reference_id:l.pricing_reference_id,tax_code_id:l.tax_code_id}));
+  const r=await supabase.rpc('create_customer_quotation_draft',{p_customer_organisation_id:quoteCustomer,p_contact_id:null,p_currency_code:quoteCurrency,p_valid_until:quoteValidUntil,p_customer_reference:quoteReference||null,p_notes:quoteNotes||null,p_payment_terms_snapshot:{},p_delivery_address_snapshot:null,p_lines:lines});
+  if(r.error)setError(r.error.message);else{setNotice('Quotation draft created with approved price and tax snapshots.');setQuoteOpen(false);await load()}setQuoteBusy(false);
+ }
+ async function quotationAction(name:string,args:Row,message:string){
+  setQuoteBusy(true);setError('');setNotice('');const r=await supabase.rpc(name,args);
+  if(r.error)setError(r.error.message);else setNotice(message);await load();setQuoteBusy(false);
+ }
  const filtered=(rows:Row[],keys:string[])=>rows.filter(x=>keys.map(k=>x[k]??'').join(' ').toLowerCase().includes(search.toLowerCase()));
  const invoices=data.invoices;const outstanding=invoices.reduce((s,x)=>s+Number(x.outstanding_amount||0),0);const invoiced=invoices.reduce((s,x)=>s+Number(x.invoice_total||0),0);
  const tabs=[['orders','Sales orders',canOrder],['quotations','Quotations',canQuote],['invoices','Invoices & receivables',canInvoice],['payments','Customer payments',canPayment],['customers','Customers',canOrder||canQuote]].filter(x=>x[2]);
