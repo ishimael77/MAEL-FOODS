@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+<title id="title">MAEL FOODS official logo</title>
+<rect width="512" height="512" fill="#F47B20"/>
+<path d="M72 153 C72 75 174 69 256 151 C338 69 440 75 440 153 C440 231 338 237 256 155 C174 237 72 231 72 153 Z" fill="none" stroke="#fff" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M144 111 L156 139 L186 141 L163 161 L170 191 L144 175 L118 191 L125 161 L102 141 L132 139 Z" fill="#fff"/>
+<path d="M368 111 L380 139 L410 141 L387 161 L394 191 L368 175 L342 191 L349 161 L326 141 L356 139 Z" fill="#fff"/>
+<text x="70" y="351" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="137" font-weight="900" letter-spacing="-8">MAEL</text>
+<path d="M72 369 H337" stroke="#fff" stroke-width="34" stroke-linecap="square"/>
+<text x="354" y="397" fill="#075B19" font-family="Arial, Helvetica, sans-serif" font-size="48" font-weight="900" letter-spacing="-1">FOODS</text>
+</svg>
