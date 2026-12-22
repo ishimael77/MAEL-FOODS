@@ -22,7 +22,7 @@ export default function SalesModule({supabase,permissions,userId}:Props){
   if(t.error)setError(v=>v||t.error.message);else setTaxCodes(t.data||[]);
  }
  async function openQuotation(){
-  setQuoteOpen(true);setQuoteRefs(null);setTaxCodes([]);setError('');setNotice('');
+  setQuoteOpen(true);setQuoteRefs(null);setTaxCodes([]);setError('');setNotice('');setQuoteLines([{key:crypto.randomUUID(),product_id:'',pricing_reference_id:'',tax_code_id:'',quantity:'1',unit_id:'',price_source:''}]);setQuoteValidUntil('');setQuoteReference('');setQuoteNotes('');
   const customer=data.customers[0]?.organisation_id||'';setQuoteCustomer(customer);if(customer)await loadQuoteReferences(customer);
  }
  async function createQuotation(e:FormEvent<HTMLFormElement>){
