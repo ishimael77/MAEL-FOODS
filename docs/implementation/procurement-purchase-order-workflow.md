@@ -2,9 +2,11 @@
 
 ## Scope delivered
 
-The MAEL FOODS EMS now has a procurement workspace connected to the existing application navigation and Supabase project.
+The MAEL FOODS EMS now has a procurement workspace connected to the existing application navigation and Supabase project. The workspace includes a purchase-requisition register and draft creation alongside purchase-order drafts.
 
-- Read-only register of purchase orders, active suppliers, products, units, currencies, supplier capabilities and approved supplier-price records.
+- Read-only register of purchase requisitions and purchase orders, plus active suppliers, products, units, currencies, supplier capabilities and approved supplier-price records.
+- Create multi-line purchase-requisition drafts with department, business justification, required-by date, currency, estimated prices and preferred suppliers.
+- Validate requested products, variants, units, preferred supplier eligibility and calculate estimated requisition value in PostgreSQL.
 - Create multi-line purchase-order drafts for an active supplier.
 - Require an active, approved supplier-product capability for every line.
 - Support a current approved supplier-cost reference or a manual quotation price.
@@ -22,6 +24,8 @@ The database exposes `list_procurement_workspace()` and `create_purchase_order_d
 Permissions introduced:
 - `procurement.purchase_orders.read`
 - `procurement.purchase_orders.create`
+- `procurement.purchase_requisitions.read`
+- `procurement.purchase_requisitions.create`
 
 They are assigned to PLATFORM_ADMIN and PROCUREMENT_MANAGER. The existing approval and amendment permission codes are not treated as sufficient evidence of a configured Delegation of Authority policy.
 
@@ -34,6 +38,8 @@ The existing database includes requisition, RFQ, quotation, goods-receipt, quali
 ## Verification
 
 - The procurement workspace list RPC was executed with a valid PLATFORM_ADMIN identity claim inside a rolled-back transaction; all expected response keys were returned.
+- The requisition-draft RPC's authentication/permission path and empty-line validation were exercised inside a rolled-back transaction.
+- Permission scoping was tested by temporarily removing requisition-read grants inside a rolled-back transaction; requisition rows were omitted from the response.
 - The draft-creation RPC's authentication/permission path and empty-line validation were exercised inside a rolled-back transaction.
 - Verified both RPCs are SECURITY DEFINER, use an empty search path, deny anon execution and allow authenticated invocation.
 - Supplier capability MOQ trigger is installed.
