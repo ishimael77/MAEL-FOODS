@@ -63,7 +63,7 @@ begin
    if v_lot.quality_status not in('APPROVED','CONDITIONAL') or v_lot.lot_status not in('QUARANTINED','AVAILABLE') then raise exception 'Lot has not received an approved quality disposition'; end if;
    if v_line.from_storage_location_id is null or v_line.to_storage_location_id is null or v_line.from_storage_location_id=v_line.to_storage_location_id then raise exception 'Quarantine release requires distinct source and destination locations'; end if;
    if v_scope.quarantined_quantity<v_line.quantity then raise exception 'Insufficient quarantined quantity'; end if;
-   update inventory.lot_balances set quarantined_quantity=quarantined_quantity-v_line.quantity,updated_at=now() where inventory_lot_id=v_line.inventory_lot_id and storage_location_id=v_line.from_storage_location_id and quarantined_quantity>=v_line.quantity;
+   update inventory.lot_balances set on_hand_quantity=on_hand_quantity-v_line.quantity,quarantined_quantity=quarantined_quantity-v_line.quantity,updated_at=now() where inventory_lot_id=v_line.inventory_lot_id and storage_location_id=v_line.from_storage_location_id and on_hand_quantity>=v_line.quantity and quarantined_quantity>=v_line.quantity;
    if not found then raise exception 'Insufficient quarantined lot balance at source'; end if;
    insert into inventory.lot_balances(inventory_lot_id,storage_location_id,on_hand_quantity,quarantined_quantity) values(v_line.inventory_lot_id,v_line.to_storage_location_id,v_line.quantity,0)
    on conflict(inventory_lot_id,storage_location_id) do update set on_hand_quantity=inventory.lot_balances.on_hand_quantity+excluded.on_hand_quantity,updated_at=now();
