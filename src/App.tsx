@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
@@ -7,19 +7,19 @@ import {
   Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
-import OrganisationsModule from './components/OrganisationsModule';
-import ProductCatalogueModule from './components/ProductCatalogueModule';
-import SupplierProductPricingModule from './components/SupplierProductPricingModule';
-import ProcurementModule from './components/ProcurementModule';
-import InventoryModule from './components/InventoryModule';
-import SalesModule from './components/SalesModule';
-import FinanceModule from './components/FinanceModule';
-import LogisticsModule from './components/LogisticsModule';
-import GovernanceModule from './components/GovernanceModule';
-import PeopleModule from './components/PeopleModule';
-import ReportsModule from './components/ReportsModule';
-import DocumentsModule from './components/DocumentsModule';
-import SettingsModule from './components/SettingsModule';
+const OrganisationsModule = lazy(() => import('./components/OrganisationsModule'));
+const ProductCatalogueModule = lazy(() => import('./components/ProductCatalogueModule'));
+const SupplierProductPricingModule = lazy(() => import('./components/SupplierProductPricingModule'));
+const ProcurementModule = lazy(() => import('./components/ProcurementModule'));
+const InventoryModule = lazy(() => import('./components/InventoryModule'));
+const SalesModule = lazy(() => import('./components/SalesModule'));
+const FinanceModule = lazy(() => import('./components/FinanceModule'));
+const LogisticsModule = lazy(() => import('./components/LogisticsModule'));
+const GovernanceModule = lazy(() => import('./components/GovernanceModule'));
+const PeopleModule = lazy(() => import('./components/PeopleModule'));
+const ReportsModule = lazy(() => import('./components/ReportsModule'));
+const DocumentsModule = lazy(() => import('./components/DocumentsModule'));
+const SettingsModule = lazy(() => import('./components/SettingsModule'));
 
 type ModuleItem = {
   id: string;
@@ -248,7 +248,8 @@ export default function App() {
         </header>
 
         <main className="mx-auto max-w-7xl p-5 sm:p-8">
-          {active === 'dashboard' ? <>
+          <Suspense fallback={<section className="rounded-2xl border border-stone-200 bg-white p-8 text-sm text-stone-500">Loading module…</section>}>
+            {active === 'dashboard' ? <>
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div><p className="text-sm text-stone-500">{new Intl.DateTimeFormat('en-TZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p><h2 className="mt-1 text-3xl font-semibold tracking-tight">Company overview</h2><p className="mt-2 text-sm text-stone-500">Your controlled operating workspace is connected.</p></div>
               <div className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Authenticated as {session.user.email}</div>
@@ -288,6 +289,8 @@ export default function App() {
             <p className="mt-3 max-w-2xl text-sm leading-6 text-stone-500">{selected.description}. This module is included in the system build plan; its production screens and workflows are not yet enabled.</p>
             <div className="mt-8 rounded-xl border border-dashed border-stone-300 bg-stone-50 p-5"><p className="text-sm font-semibold text-stone-700">Module foundation</p><p className="mt-1 text-xs leading-5 text-stone-500">The next implementation stage connects this workspace to the approved database operations, permission checks, validation rules and audit events. No sample transactions are presented as real company records.</p></div>
           </section>}
+
+          </Suspense>
           <footer className="mt-10 flex flex-col justify-between gap-2 border-t border-stone-200 pt-5 text-[11px] text-stone-400 sm:flex-row"><span>MAEL FOODS Enterprise Management System</span><span>Internal use · Access subject to role permissions</span></footer>
         </main>
       </div>
