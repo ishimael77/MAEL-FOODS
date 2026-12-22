@@ -86,6 +86,15 @@ export default function OrganisationsModule({ supabase }: Props) {
   const [detailError, setDetailError] = useState('');
   const [contactForm, setContactForm] = useState({ name: '', title: '', department: '', email: '', phone: '', type: 'GENERAL', primary: false, authorised: false });
   const [contactSaving, setContactSaving] = useState(false);
+  const [countries, setCountries] = useState<Array<{country_id:string;country_name:string;country_code_alpha2:string}>>([]);
+  const [addressForm, setAddressForm] = useState({ type: 'HEAD_OFFICE', countryId: '', street: '', building: '', ward: '', postal: '', poBox: '', primary: false, label: '' });
+  const [addressSaving, setAddressSaving] = useState(false);
+  const [verificationType, setVerificationType] = useState('BUSINESS_REGISTRATION');
+  const [verificationReference, setVerificationReference] = useState('');
+  const [verificationFile, setVerificationFile] = useState<File | null>(null);
+  const [verificationSaving, setVerificationSaving] = useState(false);
+  const [decisionReason, setDecisionReason] = useState('');
+  const [reviewingId, setReviewingId] = useState('');
 
   const loadOrganisations = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true);
@@ -131,7 +140,11 @@ export default function OrganisationsModule({ supabase }: Props) {
     setDetailLoading(true);
     setDetailError('');
     setSelectedDetail({ organisation: item, roles: [], contacts: [], addresses: [], verifications: [], agreements: [] });
-    const { data, error: requestError } = await supabase.rpc('get_organisation_detail', { p_organisation_id: item.organisation_id });
+    const [{ data, error: requestError }, { data: countryData }] = await Promise.all([
+      supabase.rpc('get_organisation_detail', { p_organisation_id: item.organisation_id }),
+      supabase.rpc('list_active_countries'),
+    ]);
+    setCountries(Array.isArray(countryData) ? countryData : []);
     if (requestError) setDetailError(requestError.message || 'Unable to load organisation details.');
     else setSelectedDetail(data);
     setDetailLoading(false);
@@ -160,6 +173,95 @@ export default function OrganisationsModule({ supabase }: Props) {
       await loadOrganisations(true);
     }
     setContactSaving(false);
+  }
+
+  async function addAddress(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedDetail?.organisation?.organisation_id || !addressForm.countryId) return;
+    setAddressSaving(true);
+    setDetailError('');
+    const { error: requestError } = await supabase.rpc('add_organisation_address', {
+      p_organisation_id: selectedDetail.organisation.organisation_id,
+      p_address_type: addressForm.type,
+      p_country_id: addressForm.countryId,
+      p_street_address: addressForm.street.trim() || null,
+      p_building_name: addressForm.building.trim() || null,
+      p_ward: addressForm.ward.trim() || null,
+      p_postal_code: addressForm.postal.trim() || null,
+      p_po_box: addressForm.poBox.trim() || null,
+      p_is_primary: addressForm.primary,
+      p_address_label: addressForm.label.trim() || null,
+    });
+    if (requestError) setDetailError(requestError.message || 'Address could not be saved.');
+    else {
+      setAddressForm({ type: 'HEAD_OFFICE', countryId: '', street: '', building: '', ward: '', postal: '', poBox: '', primary: false, label: '' });
+      await openDetails(selectedDetail.organisation);
+    }
+    setAddressSaving(false);
+  }
+
+  async function submitVerification(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedDetail?.organisation?.organisation_id || !verificationFile) return;
+    const orgId = selectedDetail.organisation.organisation_id;
+    const file = verificationFile;
+    if (!['application/pdf','image/jpeg','image/png'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setDetailError('Choose a PDF, JPEG or PNG document no larger than 10 MB.');
+      return;
+    }
+    setVerificationSaving(true);
+    setDetailError('');
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const path = `${orgId}/${crypto.randomUUID()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from('organisation-verification-documents').upload(path, file, { contentType: file.type, upsert: false });
+    if (uploadError) {
+      setDetailError(uploadError.message || 'Document upload failed.');
+      setVerificationSaving(false);
+      return;
+    }
+    const { error: requestError } = await supabase.rpc('submit_organisation_verification', {
+      p_organisation_id: orgId,
+      p_verification_type: verificationType,
+      p_verification_reference: verificationReference.trim() || null,
+      p_document_path: path,
+      p_document_name: file.name,
+      p_document_mime_type: file.type,
+      p_document_size_bytes: file.size,
+    });
+    if (requestError) {
+      setDetailError(requestError.message || 'Verification record could not be created. The uploaded file remains private.');
+    } else {
+      setVerificationFile(null);
+      setVerificationReference('');
+      await openDetails(selectedDetail.organisation);
+    }
+    setVerificationSaving(false);
+  }
+
+  async function reviewVerification(id: string, decision: 'VERIFIED' | 'REJECTED') {
+    const reason = decisionReason.trim();
+    if (!reason) { setDetailError('Enter reviewer notes before making a verification decision.'); return; }
+    setReviewingId(id);
+    setDetailError('');
+    const { error: requestError } = await supabase.rpc('review_organisation_verification', {
+      p_verification_id: id, p_decision: decision, p_reviewer_notes: reason,
+    });
+    if (requestError) setDetailError(requestError.message || 'Verification review failed.');
+    else { setDecisionReason(''); await openDetails(selectedDetail.organisation); }
+    setReviewingId('');
+  }
+
+  async function reviewRole(id: string, decision: 'APPROVED' | 'REJECTED') {
+    const reason = decisionReason.trim();
+    if (!reason) { setDetailError('Enter a reason before approving or rejecting a role.'); return; }
+    setReviewingId(id);
+    setDetailError('');
+    const { error: requestError } = await supabase.rpc('review_organisation_role', {
+      p_organisation_role_id: id, p_decision: decision, p_reason: reason,
+    });
+    if (requestError) setDetailError(requestError.message || 'Role review failed.');
+    else { setDecisionReason(''); await openDetails(selectedDetail.organisation); await loadOrganisations(true); }
+    setReviewingId('');
   }
 
   function toggleRole(role: string) {
@@ -366,6 +468,7 @@ export default function OrganisationsModule({ supabase }: Props) {
             {detailLoading && <p className="text-sm text-stone-500">Loading full organisation record…</p>}
             {detailError && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{detailError}</div>}
             {!detailLoading && selectedDetail.organisation && <>
+              <div className="rounded-xl border border-orange-100 bg-orange-50/60 p-4"><label className="block text-xs font-semibold text-stone-700">Decision reason / reviewer notes (required before approving, rejecting or verifying)</label><textarea value={decisionReason} onChange={e => setDecisionReason(e.target.value)} rows={2} placeholder="Record the evidence checked and the reason for the decision…" className="mt-2 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm" /></div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">Legal name</p><p className="mt-1 text-sm font-semibold">{selectedDetail.organisation.legal_name}</p></div>
                 <div className="rounded-xl bg-stone-50 p-4"><p className="text-xs text-stone-500">Registration number</p><p className="mt-1 text-sm font-semibold">{selectedDetail.organisation.registration_number || 'Not recorded'}</p></div>
@@ -394,12 +497,36 @@ export default function OrganisationsModule({ supabase }: Props) {
                 </section>
                 <section className="rounded-xl border border-stone-200 p-4">
                   <h4 className="mb-3 font-semibold">Addresses ({selectedDetail.addresses?.length || 0})</h4>
-                  <div className="space-y-3">{(selectedDetail.addresses || []).map((address: any) => <div key={address.organisation_address_id} className="rounded-lg bg-stone-50 p-3"><div className="flex items-center gap-2"><p className="text-sm font-semibold">{titleCase(address.address_type)}</p>{address.is_primary && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">Primary</span>}</div><p className="mt-1 text-xs text-stone-500">{[address.building_name,address.street_address,address.ward,address.postal_code,address.po_box].filter(Boolean).join(', ') || 'Address details not recorded'} · Country ID: {address.country_id}</p></div>)}{(!selectedDetail.addresses || selectedDetail.addresses.length === 0) && <p className="text-xs text-stone-400">No addresses recorded.</p>}</div>
+                  <div className="space-y-3">{(selectedDetail.addresses || []).map((address: any) => <div key={address.organisation_address_id} className="rounded-lg bg-stone-50 p-3"><div className="flex items-center gap-2"><p className="text-sm font-semibold">{titleCase(address.address_type)}</p>{address.is_primary && <span className="rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-700">Primary</span>}</div><p className="mt-1 text-xs text-stone-500">{[address.building_name,address.street_address,address.ward,address.postal_code,address.po_box].filter(Boolean).join(', ') || 'Address details not recorded'} · {countries.find(country => country.country_id === address.country_id)?.country_name || address.country_id}</p></div>)}{(!selectedDetail.addresses || selectedDetail.addresses.length === 0) && <p className="text-xs text-stone-400">No addresses recorded.</p>}</div>
+                  <form onSubmit={addAddress} className="mt-4 space-y-3 border-t border-stone-100 pt-4">
+                    <p className="text-sm font-semibold">Add address</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <select required value={addressForm.type} onChange={e => setAddressForm(v => ({...v,type:e.target.value}))} className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm"><option value="REGISTERED">Registered</option><option value="HEAD_OFFICE">Head office</option><option value="BILLING">Billing</option><option value="DELIVERY">Delivery</option><option value="WAREHOUSE">Warehouse</option><option value="BRANCH">Branch</option><option value="OTHER">Other</option></select>
+                      <select required value={addressForm.countryId} onChange={e => setAddressForm(v => ({...v,countryId:e.target.value}))} className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm"><option value="">Select country *</option>{countries.map(country => <option key={country.country_id} value={country.country_id}>{country.country_name}</option>)}</select>
+                      <input value={addressForm.label} onChange={e => setAddressForm(v => ({...v,label:e.target.value}))} placeholder="Address label" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={addressForm.building} onChange={e => setAddressForm(v => ({...v,building:e.target.value}))} placeholder="Building / premises" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={addressForm.street} onChange={e => setAddressForm(v => ({...v,street:e.target.value}))} placeholder="Street / road" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={addressForm.ward} onChange={e => setAddressForm(v => ({...v,ward:e.target.value}))} placeholder="Ward / locality" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={addressForm.postal} onChange={e => setAddressForm(v => ({...v,postal:e.target.value}))} placeholder="Postal code" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                      <input value={addressForm.poBox} onChange={e => setAddressForm(v => ({...v,poBox:e.target.value}))} placeholder="P.O. Box" className="rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-stone-600"><input type="checkbox" checked={addressForm.primary} onChange={e => setAddressForm(v => ({...v,primary:e.target.checked}))} className="accent-orange-600" /> Set as primary address</label>
+                    <button disabled={addressSaving || !countries.length} className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{addressSaving ? 'Saving…' : 'Save address'}</button>
+                  </form>
                 </section>
               </div>
               <div className="grid gap-5 lg:grid-cols-3">
-                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Business roles</h4>{(selectedDetail.roles || []).map((role: any) => <p key={role.organisation_role_id} className="mt-2 text-sm">{titleCase(role.role_code)} · <span className="text-stone-500">{titleCase(role.role_status)}</span></p>)}</section>
-                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Verification records</h4><p className="mt-2 text-sm text-stone-600">{selectedDetail.verifications?.length || 0} record(s)</p>{(selectedDetail.verifications || []).map((item: any) => <p key={item.organisation_verification_id} className="mt-1 text-xs text-stone-500">{titleCase(item.verification_type)} · {titleCase(item.verification_status)}</p>)}</section>
+                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Business roles</h4>{(selectedDetail.roles || []).map((role: any) => <div key={role.organisation_role_id} className="mt-3 border-t border-stone-100 pt-3"><p className="text-sm font-semibold">{titleCase(role.role_code)} · <span className="font-normal text-stone-500">{titleCase(role.role_status)}</span></p>{role.role_status === 'PENDING' && <div className="mt-2 flex gap-2"><button disabled={reviewingId===role.organisation_role_id} onClick={() => void reviewRole(role.organisation_role_id,'APPROVED')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Approve</button><button disabled={reviewingId===role.organisation_role_id} onClick={() => void reviewRole(role.organisation_role_id,'REJECTED')} className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50">Reject</button></div>}</div>)}</section>
+                <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Verification records ({selectedDetail.verifications?.length || 0})</h4><div className="mt-3 space-y-3">{(selectedDetail.verifications || []).map((item: any) => <div key={item.organisation_verification_id} className="rounded-lg bg-stone-50 p-3"><p className="text-sm font-semibold">{titleCase(item.verification_type)} · <span className="font-normal text-stone-500">{titleCase(item.verification_status)}</span></p><p className="mt-1 text-xs text-stone-500">{item.document_name || 'Document metadata unavailable'}{item.verification_reference ? ` · Ref: ${item.verification_reference}` : ''}</p>{item.reviewer_notes && <p className="mt-1 text-xs text-stone-500">Review: {item.reviewer_notes}</p>}{['PENDING','IN_REVIEW'].includes(item.verification_status) && <div className="mt-2 flex gap-2"><button disabled={reviewingId===item.organisation_verification_id} onClick={() => void reviewVerification(item.organisation_verification_id,'VERIFIED')} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Verify</button><button disabled={reviewingId===item.organisation_verification_id} onClick={() => void reviewVerification(item.organisation_verification_id,'REJECTED')} className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-50">Reject</button></div>}</div>)}{(!selectedDetail.verifications || selectedDetail.verifications.length===0) && <p className="text-xs text-stone-400">No verification records submitted.</p>}</div>
+                  <form onSubmit={submitVerification} className="mt-4 space-y-3 border-t border-stone-100 pt-4">
+                    <p className="text-sm font-semibold">Submit verification document</p>
+                    <select value={verificationType} onChange={e => setVerificationType(e.target.value)} className="w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm"><option value="BUSINESS_REGISTRATION">Business registration</option><option value="TAX_IDENTIFICATION">Tax identification</option><option value="BUSINESS_LICENCE">Business licence</option><option value="BANK_ACCOUNT">Bank account</option><option value="IDENTITY">Identity</option><option value="ADDRESS">Address</option><option value="FOOD_SAFETY">Food safety</option><option value="OTHER">Other</option></select>
+                    <input value={verificationReference} onChange={e => setVerificationReference(e.target.value)} placeholder="Document reference (optional)" className="w-full rounded-lg border border-stone-200 px-3 py-2 text-sm" />
+                    <input required type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={e => setVerificationFile(e.target.files?.[0] || null)} className="w-full text-xs text-stone-600" />
+                    <p className="text-[11px] text-stone-400">Private storage. PDF/JPEG/PNG only, maximum 10 MB. Review decisions require a different authorised user.</p>
+                    <button disabled={verificationSaving || !verificationFile} className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{verificationSaving ? 'Uploading…' : 'Upload and submit'}</button>
+                  </form>
+                </section>
                 <section className="rounded-xl border border-stone-200 p-4"><h4 className="font-semibold">Agreements</h4><p className="mt-2 text-sm text-stone-600">{selectedDetail.agreements?.length || 0} record(s)</p>{(selectedDetail.agreements || []).map((item: any) => <p key={item.organisation_agreement_id} className="mt-1 text-xs text-stone-500">{item.agreement_title} · {titleCase(item.agreement_status)}</p>)}</section>
               </div>
             </>}
