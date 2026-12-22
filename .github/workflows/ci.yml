@@ -22,6 +22,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Reconcile npm lockfile after dependency changes
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Publish generated lockfile for repository reconciliation
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-lockfile-generated
+          path: package-lock.json
+          if-no-files-found: error
       - name: Install locked dependencies
         run: npm ci
       - name: TypeScript validation
