@@ -1,36 +1,5 @@
 -- MAEL FOODS Migration 0017: Supplier Accounts Payable
 create schema if not exists finance;
-create table procurement.supplier_bill_holds (supplier_bill_hold_id uuid not null default gen_random_uuid(),
-  supplier_bill_id uuid not null,
-  hold_amount numeric(20,4) not null,
-  currency_code character varying(3) not null,
-  hold_reason text not null,
-  hold_status character varying(16) not null default 'ACTIVE'::character varying,
-  created_by uuid not null,
-  created_at timestamp with time zone not null default now(),
-  released_by uuid,
-  released_at timestamp with time zone,
-  release_reason text,
-  constraint supplier_bill_holds_check CHECK (((((hold_status)::text = 'ACTIVE'::text) AND (released_by IS NULL) AND (released_at IS NULL) AND (release_reason IS NULL)) OR (((hold_status)::text = 'RELEASED'::text) AND (released_by IS NOT NULL) AND (released_at IS NOT NULL) AND (NULLIF(btrim(release_reason), ''::text) IS NOT NULL)))),
-  constraint supplier_bill_holds_created_by_fkey FOREIGN KEY (created_by) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
-  constraint supplier_bill_holds_currency_code_fkey FOREIGN KEY (currency_code) REFERENCES core.currencies(currency_code) ON DELETE RESTRICT,
-  constraint supplier_bill_holds_hold_amount_check CHECK ((hold_amount > (0)::numeric)),
-  constraint supplier_bill_holds_hold_reason_check CHECK ((NULLIF(btrim(hold_reason), ''::text) IS NOT NULL)),
-  constraint supplier_bill_holds_hold_status_check CHECK (((hold_status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'RELEASED'::character varying])::text[]))),
-  constraint supplier_bill_holds_pkey PRIMARY KEY (supplier_bill_hold_id),
-  constraint supplier_bill_holds_released_by_fkey FOREIGN KEY (released_by) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
-  constraint supplier_bill_holds_supplier_bill_id_fkey FOREIGN KEY (supplier_bill_id) REFERENCES procurement.supplier_bills(supplier_bill_id) ON DELETE RESTRICT);
-
-create table procurement.supplier_bill_events (supplier_bill_event_id uuid not null default gen_random_uuid(),
-  supplier_bill_id uuid not null,
-  event_type character varying(32) not null,
-  event_data jsonb not null default '{}'::jsonb,
-  actor_id uuid not null,
-  occurred_at timestamp with time zone not null default now(),
-  constraint supplier_bill_events_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
-  constraint supplier_bill_events_pkey PRIMARY KEY (supplier_bill_event_id),
-  constraint supplier_bill_events_supplier_bill_id_fkey FOREIGN KEY (supplier_bill_id) REFERENCES procurement.supplier_bills(supplier_bill_id) ON DELETE RESTRICT);
-
 create table procurement.supplier_bills (supplier_bill_id uuid not null default gen_random_uuid(),
   supplier_bill_number character varying(80) not null,
   supplier_organisation_id uuid not null,
@@ -104,6 +73,37 @@ create table procurement.supplier_bill_lines (supplier_bill_line_id uuid not nul
   constraint supplier_bill_lines_tax_amount_check CHECK ((tax_amount >= (0)::numeric)),
   constraint supplier_bill_lines_unit_price_check CHECK ((unit_price >= (0)::numeric)));
 
+create table procurement.supplier_bill_holds (supplier_bill_hold_id uuid not null default gen_random_uuid(),
+  supplier_bill_id uuid not null,
+  hold_amount numeric(20,4) not null,
+  currency_code character varying(3) not null,
+  hold_reason text not null,
+  hold_status character varying(16) not null default 'ACTIVE'::character varying,
+  created_by uuid not null,
+  created_at timestamp with time zone not null default now(),
+  released_by uuid,
+  released_at timestamp with time zone,
+  release_reason text,
+  constraint supplier_bill_holds_check CHECK (((((hold_status)::text = 'ACTIVE'::text) AND (released_by IS NULL) AND (released_at IS NULL) AND (release_reason IS NULL)) OR (((hold_status)::text = 'RELEASED'::text) AND (released_by IS NOT NULL) AND (released_at IS NOT NULL) AND (NULLIF(btrim(release_reason), ''::text) IS NOT NULL)))),
+  constraint supplier_bill_holds_created_by_fkey FOREIGN KEY (created_by) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
+  constraint supplier_bill_holds_currency_code_fkey FOREIGN KEY (currency_code) REFERENCES core.currencies(currency_code) ON DELETE RESTRICT,
+  constraint supplier_bill_holds_hold_amount_check CHECK ((hold_amount > (0)::numeric)),
+  constraint supplier_bill_holds_hold_reason_check CHECK ((NULLIF(btrim(hold_reason), ''::text) IS NOT NULL)),
+  constraint supplier_bill_holds_hold_status_check CHECK (((hold_status)::text = ANY ((ARRAY['ACTIVE'::character varying, 'RELEASED'::character varying])::text[]))),
+  constraint supplier_bill_holds_pkey PRIMARY KEY (supplier_bill_hold_id),
+  constraint supplier_bill_holds_released_by_fkey FOREIGN KEY (released_by) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
+  constraint supplier_bill_holds_supplier_bill_id_fkey FOREIGN KEY (supplier_bill_id) REFERENCES procurement.supplier_bills(supplier_bill_id) ON DELETE RESTRICT);
+
+create table procurement.supplier_bill_events (supplier_bill_event_id uuid not null default gen_random_uuid(),
+  supplier_bill_id uuid not null,
+  event_type character varying(32) not null,
+  event_data jsonb not null default '{}'::jsonb,
+  actor_id uuid not null,
+  occurred_at timestamp with time zone not null default now(),
+  constraint supplier_bill_events_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES identity.profiles(user_id) ON DELETE RESTRICT,
+  constraint supplier_bill_events_pkey PRIMARY KEY (supplier_bill_event_id),
+  constraint supplier_bill_events_supplier_bill_id_fkey FOREIGN KEY (supplier_bill_id) REFERENCES procurement.supplier_bills(supplier_bill_id) ON DELETE RESTRICT);
+
 create table finance.supplier_payments (supplier_payment_id uuid not null default gen_random_uuid(),
   payment_number character varying(80) not null,
   supplier_organisation_id uuid not null,
@@ -173,113 +173,33 @@ create table finance.supplier_payment_events (supplier_payment_event_id uuid not
   constraint supplier_payment_events_pkey PRIMARY KEY (supplier_payment_event_id),
   constraint supplier_payment_events_supplier_payment_id_fkey FOREIGN KEY (supplier_payment_id) REFERENCES finance.supplier_payments(supplier_payment_id) ON DELETE RESTRICT);
 
-CREATE OR REPLACE FUNCTION procurement.validate_supplier_bill_line()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare b procurement.supplier_bills%rowtype; p procurement.purchase_order_lines%rowtype;
-declare r procurement.goods_receipt_lines%rowtype; g procurement.goods_receipts%rowtype;
-begin
- select * into b from procurement.supplier_bills where supplier_bill_id=new.supplier_bill_id for update;
- if not found or b.bill_status<>'DRAFT' then raise exception 'Bill lines may only be changed on a DRAFT bill'; end if;
- select * into p from procurement.purchase_order_lines where purchase_order_line_id=new.purchase_order_line_id;
- select * into r from procurement.goods_receipt_lines where goods_receipt_line_id=new.goods_receipt_line_id;
- select * into g from procurement.goods_receipts where goods_receipt_id=r.goods_receipt_id;
- if p.purchase_order_id<>b.purchase_order_id or r.purchase_order_line_id<>p.purchase_order_line_id
-   or g.supplier_organisation_id<>b.supplier_organisation_id or g.receipt_status not in ('PARTIALLY_ACCEPTED','ACCEPTED','PARTIALLY_REJECTED')
-   or not exists(select 1 from procurement.quality_inspection_lines q
-     join procurement.quality_inspections i on i.quality_inspection_id=q.quality_inspection_id
-     join procurement.quality_dispositions d on d.inspection_line_id=q.inspection_line_id
-     where q.goods_receipt_line_id=r.goods_receipt_line_id and i.goods_receipt_id=g.goods_receipt_id
-       and d.disposition_type='ACCEPT' and d.disposition_status in ('AUTHORISED','APPLIED')) then
-   raise exception 'Bill line must match the supplier PO and an authorised accepted goods receipt line';
- end if;
- return new;
-end $function$
-
-
-CREATE OR REPLACE FUNCTION procurement.submit_supplier_bill(p_supplier_bill_id uuid, p_actor_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare b procurement.supplier_bills%rowtype; x record; accepted numeric(20,6); billed numeric(20,6);
-declare po_price numeric(20,4); total numeric(20,4); sub numeric(20,4); disc numeric(20,4); tax numeric(20,4); freight numeric(20,4);
-begin
- if p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid actor required'; end if;
- select * into b from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
- if not found or b.bill_status<>'DRAFT' then raise exception 'Bill must be DRAFT'; end if;
- if not exists(select 1 from procurement.supplier_bill_lines where supplier_bill_id=p_supplier_bill_id) then raise exception 'Bill requires at least one line'; end if;
- for x in select l.*,p.ordered_quantity,p.unit_price po_unit_price from procurement.supplier_bill_lines l
-   join procurement.purchase_order_lines p on p.purchase_order_line_id=l.purchase_order_line_id
-   where l.supplier_bill_id=p_supplier_bill_id
- loop
-   select coalesce(sum(d.disposition_quantity),0) into accepted
-   from procurement.goods_receipt_lines gr
-   join procurement.quality_inspection_lines q on q.goods_receipt_line_id=gr.goods_receipt_line_id
-   join procurement.quality_dispositions d on d.inspection_line_id=q.inspection_line_id
-   where gr.purchase_order_line_id=x.purchase_order_line_id and d.disposition_type='ACCEPT'
-     and d.disposition_status in ('AUTHORISED','APPLIED');
-   select coalesce(sum(l.billed_quantity),0) into billed
-   from procurement.supplier_bill_lines l join procurement.supplier_bills sb on sb.supplier_bill_id=l.supplier_bill_id
-   where l.purchase_order_line_id=x.purchase_order_line_id and (sb.bill_status not in ('DRAFT','VOID') or sb.supplier_bill_id=p_supplier_bill_id);
-   if billed>least(accepted,x.ordered_quantity) then raise exception 'Cumulative billed quantity exceeds accepted quantity or ordered quantity for PO line %',x.purchase_order_line_id; end if;
-   if x.unit_price<>x.po_unit_price then raise exception 'Price variance requires an approved PO amendment before bill submission'; end if;
- end loop;
- select coalesce(sum(line_total),0),coalesce(sum(billed_quantity*unit_price),0),
-   coalesce(sum(discount_amount),0),coalesce(sum(tax_amount),0),coalesce(sum(freight_amount),0)
- into total,sub,disc,tax,freight from procurement.supplier_bill_lines where supplier_bill_id=p_supplier_bill_id;
- update procurement.supplier_bills set subtotal=sub,discount_total=disc,tax_total=tax,freight_total=freight,
-   bill_total=total,bill_status='SUBMITTED',submitted_at=now(),submitted_by=p_actor_id,updated_at=now()
- where supplier_bill_id=p_supplier_bill_id;
- insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
- values(p_supplier_bill_id,'SUBMITTED',jsonb_build_object('bill_total',total,'currency_code',b.currency_code),p_actor_id);
-end $function$
-
-
-CREATE OR REPLACE FUNCTION procurement.approve_supplier_bill(p_supplier_bill_id uuid, p_actor_id uuid)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare b procurement.supplier_bills%rowtype;
-begin
- if p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid actor required'; end if;
- select * into b from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
- if not found or b.bill_status<>'SUBMITTED' then raise exception 'Only submitted bills can be approved'; end if;
- if b.submitted_by=p_actor_id then raise exception 'Submitter cannot approve own bill'; end if;
- update procurement.supplier_bills set bill_status='APPROVED',approved_by=p_actor_id,approved_at=now(),updated_at=now() where supplier_bill_id=p_supplier_bill_id;
- insert into procurement.supplier_bill_events(supplier_bill_id,event_type,actor_id) values(p_supplier_bill_id,'APPROVED',p_actor_id);
-end $function$
-
-
-CREATE OR REPLACE FUNCTION finance.record_supplier_payment(p_payment_number character varying, p_idempotency_key uuid, p_supplier_organisation_id uuid, p_currency_code character varying, p_payment_amount numeric, p_payment_method character varying, p_payment_reference character varying, p_payment_date date, p_payment_purpose character varying, p_actor_id uuid, p_notes text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION finance.allocate_supplier_payment(p_supplier_payment_id uuid, p_supplier_bill_id uuid, p_amount numeric, p_actor_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare id uuid; old finance.supplier_payments%rowtype;
+declare p finance.supplier_payments%rowtype; b procurement.supplier_bills%rowtype; paid numeric(20,4); used numeric(20,4); held numeric(20,4); id uuid;
 begin
- if p_idempotency_key is null or p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Idempotency key and valid actor required'; end if;
- select sp.* into old from finance.supplier_payment_requests q join finance.supplier_payments sp using(supplier_payment_id) where q.idempotency_key=p_idempotency_key;
- if found then
-  if old.payment_number<>p_payment_number or old.supplier_organisation_id<>p_supplier_organisation_id or old.currency_code<>p_currency_code
-   or old.payment_amount<>p_payment_amount or old.payment_method<>p_payment_method or old.payment_reference is distinct from p_payment_reference
-   or old.payment_date<>p_payment_date or old.payment_purpose<>p_payment_purpose then raise exception 'Idempotency key reused with different payment data'; end if;
-  return old.supplier_payment_id;
- end if;
- insert into finance.supplier_payments(payment_number,supplier_organisation_id,currency_code,payment_amount,payment_method,
-  payment_reference,payment_date,payment_purpose,requested_by,notes)
- values(p_payment_number,p_supplier_organisation_id,p_currency_code,p_payment_amount,p_payment_method,p_payment_reference,p_payment_date,p_payment_purpose,p_actor_id,p_notes)
- returning supplier_payment_id into id;
- insert into finance.supplier_payment_requests values(p_idempotency_key,id,p_actor_id,now());
+ if p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid actor required'; end if;
+ select * into p from finance.supplier_payments where supplier_payment_id=p_supplier_payment_id for update;
+ if not found then raise exception 'Supplier payment not found'; end if;
+ select * into b from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
+ if not found then raise exception 'Supplier bill not found'; end if;
+ if p.payment_status<>'PAID' or p.payment_purpose<>'BILL_SETTLEMENT' or b.bill_status not in ('APPROVED','PARTIALLY_PAID','DISPUTED')
+  or p.supplier_organisation_id<>b.supplier_organisation_id or p.currency_code<>b.currency_code then raise exception 'Payment and bill must match and payment must be paid'; end if;
+ select coalesce(sum(allocated_amount),0) into used from finance.supplier_payment_allocations where supplier_payment_id=p_supplier_payment_id and allocation_status='ACTIVE';
+ if p_amount<=0 or used+p_amount>p.payment_amount then raise exception 'Allocation exceeds unallocated payment balance'; end if;
+ select coalesce(sum(allocated_amount),0) into paid from finance.supplier_payment_allocations where supplier_bill_id=p_supplier_bill_id and allocation_status='ACTIVE';
+ select coalesce(sum(hold_amount),0) into held from procurement.supplier_bill_holds where supplier_bill_id=p_supplier_bill_id and hold_status='ACTIVE';
+ if paid+p_amount>b.bill_total-held then raise exception 'Allocation exceeds undisputed unpaid bill balance'; end if;
+ insert into finance.supplier_payment_allocations(supplier_payment_id,supplier_bill_id,allocated_amount,allocated_by)
+ values(p_supplier_payment_id,p_supplier_bill_id,p_amount,p_actor_id) returning supplier_payment_allocation_id into id;
+ select coalesce(sum(allocated_amount),0) into paid from finance.supplier_payment_allocations where supplier_bill_id=p_supplier_bill_id and allocation_status='ACTIVE';
+ update procurement.supplier_bills set bill_status=case when held>0 then 'DISPUTED' when paid>=bill_total then 'PAID' else 'PARTIALLY_PAID' end,updated_at=now()
+ where supplier_bill_id=p_supplier_bill_id;
  insert into finance.supplier_payment_events(supplier_payment_id,event_type,event_data,actor_id)
- values(id,'RECORDED',jsonb_build_object('amount',p_payment_amount,'purpose',p_payment_purpose),p_actor_id);
+ values(p_supplier_payment_id,'ALLOCATED',jsonb_build_object('bill_id',p_supplier_bill_id,'amount',p_amount),p_actor_id);
  return id;
 end $function$
 
@@ -318,34 +238,47 @@ begin
 end $function$
 
 
-CREATE OR REPLACE FUNCTION finance.allocate_supplier_payment(p_supplier_payment_id uuid, p_supplier_bill_id uuid, p_amount numeric, p_actor_id uuid)
+CREATE OR REPLACE FUNCTION finance.record_supplier_payment(p_payment_number character varying, p_idempotency_key uuid, p_supplier_organisation_id uuid, p_currency_code character varying, p_payment_amount numeric, p_payment_method character varying, p_payment_reference character varying, p_payment_date date, p_payment_purpose character varying, p_actor_id uuid, p_notes text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare p finance.supplier_payments%rowtype; b procurement.supplier_bills%rowtype; paid numeric(20,4); used numeric(20,4); held numeric(20,4); id uuid;
+declare id uuid; old finance.supplier_payments%rowtype;
+begin
+ if p_idempotency_key is null or p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Idempotency key and valid actor required'; end if;
+ select sp.* into old from finance.supplier_payment_requests q join finance.supplier_payments sp using(supplier_payment_id) where q.idempotency_key=p_idempotency_key;
+ if found then
+  if old.payment_number<>p_payment_number or old.supplier_organisation_id<>p_supplier_organisation_id or old.currency_code<>p_currency_code
+   or old.payment_amount<>p_payment_amount or old.payment_method<>p_payment_method or old.payment_reference is distinct from p_payment_reference
+   or old.payment_date<>p_payment_date or old.payment_purpose<>p_payment_purpose then raise exception 'Idempotency key reused with different payment data'; end if;
+  return old.supplier_payment_id;
+ end if;
+ insert into finance.supplier_payments(payment_number,supplier_organisation_id,currency_code,payment_amount,payment_method,
+  payment_reference,payment_date,payment_purpose,requested_by,notes)
+ values(p_payment_number,p_supplier_organisation_id,p_currency_code,p_payment_amount,p_payment_method,p_payment_reference,p_payment_date,p_payment_purpose,p_actor_id,p_notes)
+ returning supplier_payment_id into id;
+ insert into finance.supplier_payment_requests values(p_idempotency_key,id,p_actor_id,now());
+ insert into finance.supplier_payment_events(supplier_payment_id,event_type,event_data,actor_id)
+ values(id,'RECORDED',jsonb_build_object('amount',p_payment_amount,'purpose',p_payment_purpose),p_actor_id);
+ return id;
+end $function$
+
+
+CREATE OR REPLACE FUNCTION procurement.approve_supplier_bill(p_supplier_bill_id uuid, p_actor_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b procurement.supplier_bills%rowtype;
 begin
  if p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid actor required'; end if;
- select * into p from finance.supplier_payments where supplier_payment_id=p_supplier_payment_id for update;
- if not found then raise exception 'Supplier payment not found'; end if;
  select * into b from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
- if not found then raise exception 'Supplier bill not found'; end if;
- if p.payment_status<>'PAID' or p.payment_purpose<>'BILL_SETTLEMENT' or b.bill_status not in ('APPROVED','PARTIALLY_PAID','DISPUTED')
-  or p.supplier_organisation_id<>b.supplier_organisation_id or p.currency_code<>b.currency_code then raise exception 'Payment and bill must match and payment must be paid'; end if;
- select coalesce(sum(allocated_amount),0) into used from finance.supplier_payment_allocations where supplier_payment_id=p_supplier_payment_id and allocation_status='ACTIVE';
- if p_amount<=0 or used+p_amount>p.payment_amount then raise exception 'Allocation exceeds unallocated payment balance'; end if;
- select coalesce(sum(allocated_amount),0) into paid from finance.supplier_payment_allocations where supplier_bill_id=p_supplier_bill_id and allocation_status='ACTIVE';
- select coalesce(sum(hold_amount),0) into held from procurement.supplier_bill_holds where supplier_bill_id=p_supplier_bill_id and hold_status='ACTIVE';
- if paid+p_amount>b.bill_total-held then raise exception 'Allocation exceeds undisputed unpaid bill balance'; end if;
- insert into finance.supplier_payment_allocations(supplier_payment_id,supplier_bill_id,allocated_amount,allocated_by)
- values(p_supplier_payment_id,p_supplier_bill_id,p_amount,p_actor_id) returning supplier_payment_allocation_id into id;
- select coalesce(sum(allocated_amount),0) into paid from finance.supplier_payment_allocations where supplier_bill_id=p_supplier_bill_id and allocation_status='ACTIVE';
- update procurement.supplier_bills set bill_status=case when held>0 then 'DISPUTED' when paid>=bill_total then 'PAID' else 'PARTIALLY_PAID' end,updated_at=now()
- where supplier_bill_id=p_supplier_bill_id;
- insert into finance.supplier_payment_events(supplier_payment_id,event_type,event_data,actor_id)
- values(p_supplier_payment_id,'ALLOCATED',jsonb_build_object('bill_id',p_supplier_bill_id,'amount',p_amount),p_actor_id);
- return id;
+ if not found or b.bill_status<>'SUBMITTED' then raise exception 'Only submitted bills can be approved'; end if;
+ if b.submitted_by=p_actor_id then raise exception 'Submitter cannot approve own bill'; end if;
+ update procurement.supplier_bills set bill_status='APPROVED',approved_by=p_actor_id,approved_at=now(),updated_at=now() where supplier_bill_id=p_supplier_bill_id;
+ insert into procurement.supplier_bill_events(supplier_bill_id,event_type,actor_id) values(p_supplier_bill_id,'APPROVED',p_actor_id);
 end $function$
 
 
@@ -393,6 +326,73 @@ begin
  end if;
  insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
  values(b.supplier_bill_id,'HOLD_RELEASED',jsonb_build_object('hold_id',p_supplier_bill_hold_id,'reason',p_reason),p_actor_id);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION procurement.submit_supplier_bill(p_supplier_bill_id uuid, p_actor_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b procurement.supplier_bills%rowtype; x record; accepted numeric(20,6); billed numeric(20,6);
+declare po_price numeric(20,4); total numeric(20,4); sub numeric(20,4); disc numeric(20,4); tax numeric(20,4); freight numeric(20,4);
+begin
+ if p_actor_id is null or not exists(select 1 from identity.profiles where user_id=p_actor_id) then raise exception 'Valid actor required'; end if;
+ select * into b from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
+ if not found or b.bill_status<>'DRAFT' then raise exception 'Bill must be DRAFT'; end if;
+ if not exists(select 1 from procurement.supplier_bill_lines where supplier_bill_id=p_supplier_bill_id) then raise exception 'Bill requires at least one line'; end if;
+ for x in select l.*,p.ordered_quantity,p.unit_price po_unit_price from procurement.supplier_bill_lines l
+   join procurement.purchase_order_lines p on p.purchase_order_line_id=l.purchase_order_line_id
+   where l.supplier_bill_id=p_supplier_bill_id
+ loop
+   select coalesce(sum(d.disposition_quantity),0) into accepted
+   from procurement.goods_receipt_lines gr
+   join procurement.quality_inspection_lines q on q.goods_receipt_line_id=gr.goods_receipt_line_id
+   join procurement.quality_dispositions d on d.inspection_line_id=q.inspection_line_id
+   where gr.purchase_order_line_id=x.purchase_order_line_id and d.disposition_type='ACCEPT'
+     and d.disposition_status in ('AUTHORISED','APPLIED');
+   select coalesce(sum(l.billed_quantity),0) into billed
+   from procurement.supplier_bill_lines l join procurement.supplier_bills sb on sb.supplier_bill_id=l.supplier_bill_id
+   where l.purchase_order_line_id=x.purchase_order_line_id and (sb.bill_status not in ('DRAFT','VOID') or sb.supplier_bill_id=p_supplier_bill_id);
+   if billed>least(accepted,x.ordered_quantity) then raise exception 'Cumulative billed quantity exceeds accepted quantity or ordered quantity for PO line %',x.purchase_order_line_id; end if;
+   if x.unit_price<>x.po_unit_price then raise exception 'Price variance requires an approved PO amendment before bill submission'; end if;
+ end loop;
+ select coalesce(sum(line_total),0),coalesce(sum(billed_quantity*unit_price),0),
+   coalesce(sum(discount_amount),0),coalesce(sum(tax_amount),0),coalesce(sum(freight_amount),0)
+ into total,sub,disc,tax,freight from procurement.supplier_bill_lines where supplier_bill_id=p_supplier_bill_id;
+ update procurement.supplier_bills set subtotal=sub,discount_total=disc,tax_total=tax,freight_total=freight,
+   bill_total=total,bill_status='SUBMITTED',submitted_at=now(),submitted_by=p_actor_id,updated_at=now()
+ where supplier_bill_id=p_supplier_bill_id;
+ insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
+ values(p_supplier_bill_id,'SUBMITTED',jsonb_build_object('bill_total',total,'currency_code',b.currency_code),p_actor_id);
+end $function$
+
+
+CREATE OR REPLACE FUNCTION procurement.validate_supplier_bill_line()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b procurement.supplier_bills%rowtype; p procurement.purchase_order_lines%rowtype;
+declare r procurement.goods_receipt_lines%rowtype; g procurement.goods_receipts%rowtype;
+begin
+ select * into b from procurement.supplier_bills where supplier_bill_id=new.supplier_bill_id for update;
+ if not found or b.bill_status<>'DRAFT' then raise exception 'Bill lines may only be changed on a DRAFT bill'; end if;
+ select * into p from procurement.purchase_order_lines where purchase_order_line_id=new.purchase_order_line_id;
+ select * into r from procurement.goods_receipt_lines where goods_receipt_line_id=new.goods_receipt_line_id;
+ select * into g from procurement.goods_receipts where goods_receipt_id=r.goods_receipt_id;
+ if p.purchase_order_id<>b.purchase_order_id or r.purchase_order_line_id<>p.purchase_order_line_id
+   or g.supplier_organisation_id<>b.supplier_organisation_id or g.receipt_status not in ('PARTIALLY_ACCEPTED','ACCEPTED','PARTIALLY_REJECTED')
+   or not exists(select 1 from procurement.quality_inspection_lines q
+     join procurement.quality_inspections i on i.quality_inspection_id=q.quality_inspection_id
+     join procurement.quality_dispositions d on d.inspection_line_id=q.inspection_line_id
+     where q.goods_receipt_line_id=r.goods_receipt_line_id and i.goods_receipt_id=g.goods_receipt_id
+       and d.disposition_type='ACCEPT' and d.disposition_status in ('AUTHORISED','APPLIED')) then
+   raise exception 'Bill line must match the supplier PO and an authorised accepted goods receipt line';
+ end if;
+ return new;
 end $function$
 
 
