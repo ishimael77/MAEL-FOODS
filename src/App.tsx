@@ -14,6 +14,7 @@ import ProcurementModule from './components/ProcurementModule';
 import InventoryModule from './components/InventoryModule';
 import SalesModule from './components/SalesModule';
 import FinanceModule from './components/FinanceModule';
+import LogisticsModule from './components/LogisticsModule';
 
 type ModuleItem = {
   id: string;
@@ -32,7 +33,7 @@ const MODULES: ModuleItem[] = [
   { id: 'supplier-pricing', label: 'Supplier Products & Pricing', description: 'Supplier capabilities, costs and price reviews', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'procurement', label: 'Procurement', description: 'Suppliers, requisitions, purchase orders and bills', icon: ClipboardCheck, group: 'COMMERCIAL', state: 'foundation' },
   { id: 'inventory', label: 'Inventory & Warehouses', description: 'Lots, stock, reservations and valuation', icon: Boxes, group: 'OPERATIONS', state: 'foundation' },
-  { id: 'logistics', label: 'Logistics', description: 'Dispatches, transport and proof of delivery', icon: Truck, group: 'OPERATIONS', state: 'building' },
+  { id: 'logistics', label: 'Logistics', description: 'Dispatches, transport and proof of delivery', icon: Truck, group: 'OPERATIONS', state: 'foundation' },
   { id: 'finance', label: 'Finance', description: 'Cash, bank, payables, receivables and ledger', icon: Wallet, group: 'CONTROL', state: 'foundation' },
   { id: 'people', label: 'People & Organisation', description: 'Employees, departments and access assignments', icon: Users, group: 'CONTROL', state: 'building' },
   { id: 'governance', label: 'Governance & Risk', description: 'Approvals, delegated authority, risk and audit', icon: ShieldCheck, group: 'CONTROL', state: 'building' },
@@ -275,7 +276,7 @@ export default function App() {
               </div>
             </section>
             <p className="mt-8 text-xs leading-5 text-stone-400">Live financial and inventory KPIs are intentionally not fabricated. They will appear after secure reporting views and verified operational transactions are connected.</p>
-          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : active === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : active === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : active === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : active === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} /> : active === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
+          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : active === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : active === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : active === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : active === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} /> : active === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : active === 'logistics' ? <LogisticsModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><selected.icon size={22} /></div>
             <p className="mt-6 text-xs font-bold tracking-[.16em] text-orange-600">{selected.group}</p>
             <h2 className="mt-2 text-3xl font-semibold">{selected.label}</h2>
