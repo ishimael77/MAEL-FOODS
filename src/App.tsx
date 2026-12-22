@@ -608,10 +608,7 @@ export default function App() {
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-md bg-white rounded-[3rem] shadow-2xl p-12 border border-gray-100 text-center"
         >
-          <div className="flex flex-col items-center leading-none mb-8">
-            <span className="font-display font-black text-4xl text-primary">MAEL</span>
-            <span className="font-display font-black text-xs text-outline tracking-[0.4em] mt-1">FOODS</span>
-          </div>
+          <img src="/mael-foods-logo.svg" alt="MAEL FOODS official logo" className="w-40 h-40 rounded-2xl object-cover mx-auto mb-8" />
           <h2 className="font-display font-bold text-2xl text-on-surface mb-4 tracking-tight">Secure Procurement Access</h2>
           <p className="text-on-surface-variant font-medium mb-12 italic">Sign in to manage your high-volume supply chain contracts.</p>
           <button 
@@ -634,21 +631,15 @@ export default function App() {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-xl shadow-sm border-b border-gray-100 px-5 py-4 flex justify-between items-center no-print">
         <div className="flex items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-primary/10">
-            <img 
-              className="w-full h-full object-cover cursor-pointer hover:scale-110 transition-transform" 
-              src={business.avatar}
-              alt="Profile"
-              onClick={() => setIsProfileOpen(true)}
-              referrerPolicy="no-referrer"
-            />
-          </div>
+          <img
+            src="/mael-foods-logo.svg"
+            alt="MAEL FOODS official logo"
+            className="h-12 w-12 rounded-lg object-cover cursor-pointer"
+            onClick={() => setIsProfileOpen(true)}
+          />
           <div>
-            <div className="flex items-baseline gap-1">
-              <h1 className="font-display font-black text-2xl text-[#FF7F00] tracking-tighter leading-none">MAEL</h1>
-              <span className="font-display font-black text-sm text-[#008000] tracking-tight">FOODS</span>
-            </div>
-            <p className="text-[9px] font-black text-outline uppercase tracking-widest mt-0.5 opacity-70">
+            <h1 className="font-display font-black text-xl text-[#F47B20] tracking-tight leading-none">MAEL FOODS</h1>
+            <p className="text-[9px] font-black text-outline uppercase tracking-widest mt-1 opacity-70">
               {business.role === 'Supplier' ? 'Fulfillment Hub' : 'Procurement Hub'}
             </p>
           </div>
@@ -2000,12 +1991,7 @@ export default function App() {
                 >
                   <X className="w-6 h-6" />
                 </button>
-                <div className="w-24 h-24 rounded-full border-4 border-white/20 mx-auto mb-6 flex items-center justify-center overflow-hidden bg-white/10 p-2">
-                   <div className="flex flex-col items-center leading-none">
-                     <span className="font-display font-black text-2xl text-white">MAEL</span>
-                     <span className="font-display font-black text-xs text-white/70">FOODS</span>
-                   </div>
-                </div>
+                <img src="/mael-foods-logo.svg" alt="MAEL FOODS official logo" className="w-28 h-28 rounded-2xl mx-auto mb-6 object-cover border-2 border-white/30" />
                 <h2 className="font-display font-black text-3xl tracking-tighter">MAEL Foods</h2>
                 <p className="text-white/60 font-bold text-xs uppercase tracking-widest mt-2">{business.type} • {business.location}</p>
               </div>
