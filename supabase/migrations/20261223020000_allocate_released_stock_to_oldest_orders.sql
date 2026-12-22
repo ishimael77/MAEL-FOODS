@@ -1,4 +1,4 @@
--- Allocate all available saleable stock in FEFO order to the oldest eligible confirmed customer orders.
+-- Allocate only fully approved saleable stock in FEFO order to oldest eligible confirmed customer orders.
 CREATE OR REPLACE FUNCTION inventory.allocate_released_lot_to_oldest_orders(p_inventory_lot_id uuid, p_storage_location_id uuid, p_quantity numeric, p_actor_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -23,7 +23,7 @@ begin
  join logistics.storage_locations sl on sl.storage_location_id=b.storage_location_id
  join logistics.warehouse_zones z on z.warehouse_zone_id=sl.warehouse_zone_id
  where l.product_id=v_lot.product_id and l.product_variant_id is not distinct from v_lot.product_variant_id
-  and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status in('APPROVED','CONDITIONAL')
+  and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status='APPROVED'
   and (l.expiry_date is null or l.expiry_date>=current_date) and sl.location_status='ACTIVE' and z.zone_status='ACTIVE'
   and b.on_hand_quantity-b.reserved_quantity-b.quarantined_quantity>0;
  if v_available<=0 then return jsonb_build_object('allocated_quantity',0,'order_lines_touched',0,'reason','No unreserved saleable stock'); end if;
@@ -56,7 +56,7 @@ begin
    join logistics.storage_locations sl on sl.storage_location_id=b.storage_location_id
    join logistics.warehouse_zones z on z.warehouse_zone_id=sl.warehouse_zone_id
    where l.product_id=v_lot.product_id and l.product_variant_id is not distinct from v_lot.product_variant_id
-    and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status in('APPROVED','CONDITIONAL')
+    and l.warehouse_id=v_lot.warehouse_id and l.lot_status='AVAILABLE' and l.quality_status='APPROVED'
     and (l.expiry_date is null or l.expiry_date>=current_date) and sl.location_status='ACTIVE' and z.zone_status='ACTIVE'
     and b.on_hand_quantity-b.reserved_quantity-b.quarantined_quantity>0
    order by l.expiry_date nulls last,l.received_date,b.inventory_lot_id,b.storage_location_id
@@ -107,7 +107,7 @@ begin
   if v_existing.idempotency_key<>p_idempotency_key then raise exception 'Disposition was already applied with another idempotency key'; end if;
   return jsonb_build_object('status','APPLIED','inventory_lot_id',v_existing.inventory_lot_id,'receipt_movement_id',v_existing.receipt_movement_id,'release_movement_id',v_existing.release_movement_id,'applied_quantity',v_existing.applied_quantity);
  end if;
- if v_d.disposition_type not in('ACCEPT','CONDITIONAL_ACCEPT') then raise exception 'Only accepted or conditionally accepted goods can be released to saleable stock'; end if;
+ if v_d.disposition_type<>'ACCEPT' then raise exception 'Conditional acceptance remains quarantined until approved restriction controls are configured'; end if;
  if v_d.authorised_by=v_user or v_d.recommended_by=v_user then raise exception 'Disposition authoriser and recommender cannot apply their own approval'; end if;
  select * into v_il from procurement.quality_inspection_lines where inspection_line_id=v_d.inspection_line_id;
  select * into v_qi from procurement.quality_inspections where quality_inspection_id=v_il.quality_inspection_id;
