@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Org verification delete" ON storage.objects;
