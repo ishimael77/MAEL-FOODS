@@ -4,7 +4,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   Activity, BarChart3, Boxes, Building2, ChevronDown,
   ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Package,
-  Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X
+  Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X, Eye, EyeOff
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
 import { canAccessModule } from './lib/moduleAccess';
@@ -70,6 +70,7 @@ function ConfigurationNotice() {
 function Login({ onLogin }: { onLogin: (email: string, password: string) => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -108,7 +109,12 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
               <input type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" placeholder="name@maelfoods.com" />
             </label>
             <label className="block text-sm font-medium text-stone-700">Password
-              <input type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} className="mt-2 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" placeholder="Enter your password" />
+              <span className="relative mt-2 block">
+                <input type={showPassword ? 'text' : 'password'} autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full rounded-xl border border-stone-300 bg-white py-3 pl-4 pr-12 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" placeholder="Enter your password" />
+                <button type="button" onClick={() => setShowPassword(visible => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} className="absolute inset-y-0 right-0 flex items-center px-4 text-stone-500 hover:text-orange-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 rounded-r-xl">
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </span>
             </label>
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
             <button disabled={busy} className="w-full rounded-xl bg-orange-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in securely'}</button>
