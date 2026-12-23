@@ -67,11 +67,12 @@ function ConfigurationNotice() {
   );
 }
 
-function Login({ onLogin }: { onLogin: (email: string, password: string) => Promise<void> }) {
+function Login({ onLogin, onGoogleLogin }: { onLogin: (email: string, password: string) => Promise<void>; onGoogleLogin: () => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -84,6 +85,17 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
       setError(err instanceof Error ? err.message : 'Sign-in failed. Please try again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function continueWithGoogle() {
+    setGoogleBusy(true);
+    setError('');
+    try {
+      await onGoogleLogin();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in could not be started. Please try again.');
+      setGoogleBusy(false);
     }
   }
 
@@ -119,7 +131,12 @@ function Login({ onLogin }: { onLogin: (email: string, password: string) => Prom
             {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
             <button disabled={busy} className="w-full rounded-xl bg-orange-600 px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60">{busy ? 'Signing in…' : 'Sign in securely'}</button>
           </form>
-          <p className="mt-6 text-xs leading-5 text-stone-400">Access is provisioned by an authorised system administrator. Public self-registration is disabled in this workspace.</p>
+          <div className="my-5 flex items-center gap-3 text-xs text-stone-400"><span className="h-px flex-1 bg-stone-200" /><span>OR</span><span className="h-px flex-1 bg-stone-200" /></div>
+          <button type="button" disabled={busy || googleBusy} onClick={continueWithGoogle} className="flex w-full items-center justify-center gap-3 rounded-xl border border-stone-300 bg-white px-4 py-3.5 text-sm font-semibold text-stone-700 transition hover:bg-stone-50 disabled:opacity-60">
+            <span aria-hidden="true" className="grid h-5 w-5 place-items-center rounded-full border border-stone-200 text-sm font-bold text-blue-600">G</span>
+            {googleBusy ? 'Connecting to Google…' : 'Continue with Google'}
+          </button>
+          <p className="mt-6 text-xs leading-5 text-stone-400">Access is provisioned by an authorised system administrator. Public self-registration is disabled in this workspace. Google sign-in does not grant a role or workspace permissions.</p>
         </div>
       </section>
     </main>
@@ -186,6 +203,15 @@ export default function App() {
     if (error) throw error;
   }
 
+  async function loginWithGoogle() {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: 'https://maelfoods.com/' },
+    });
+    if (error) throw error;
+  }
+
   async function logout() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
@@ -195,7 +221,7 @@ export default function App() {
   if (!supabase) return <ConfigurationNotice />;
   if (!ready) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Loading secure workspace…</main>;
 
-  if (!session) return <Login onLogin={login} />;
+  if (!session) return <Login onLogin={login} onGoogleLogin={loginWithGoogle} />;
   if (permissions === null) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Checking your assigned permissions…</main>;
   if (permissionError || permissions.length === 0) return (
     <main className="min-h-screen grid place-items-center bg-[#f7f7f5] p-6">
