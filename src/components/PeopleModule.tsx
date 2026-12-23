@@ -5,12 +5,12 @@ import { RefreshCw, ShieldCheck, UserPlus, Pencil, X, Save, KeyRound } from 'luc
 
 type Row = Record<string, any>;
 type Data = { users: Row[]; roles: Row[]; departments: Row[]; positions: Row[]; organisation_id?: string };
-type Props = { supabase: SupabaseClient; permissions: string[]; userId: string };
+type Props = { supabase: SupabaseClient; permissions: string[]; };
 const emptyData: Data = { users: [], roles: [], departments: [], positions: [], organisation_id: undefined };
 const inputClass = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100';
 const labelClass = 'block space-y-1.5 text-xs font-semibold text-stone-600';
 
-export default function PeopleModule({ supabase, permissions, userId }: Props) {
+export default function PeopleModule({ supabase, permissions }: Props) {
   const [data, setData] = useState<Data>(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
