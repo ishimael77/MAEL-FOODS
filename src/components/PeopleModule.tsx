@@ -4,9 +4,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RefreshCw, ShieldCheck, UserPlus, Pencil, X, Save, KeyRound } from 'lucide-react';
 
 type Row = Record<string, any>;
-type Data = { users: Row[]; roles: Row[]; departments: Row[]; positions: Row[] };
+type Data = { users: Row[]; roles: Row[]; departments: Row[]; positions: Row[]; organisation_id?: string };
 type Props = { supabase: SupabaseClient; permissions: string[]; userId: string };
-const emptyData: Data = { users: [], roles: [], departments: [], positions: [] };
+const emptyData: Data = { users: [], roles: [], departments: [], positions: [], organisation_id: undefined };
 const inputClass = 'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100';
 const labelClass = 'block space-y-1.5 text-xs font-semibold text-stone-600';
 
@@ -86,7 +86,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
       if (employeeError) throw new Error('Invitation sent, but employee record could not be saved: ' + employeeError.message);
       if (invite.role_id) {
         const role = data.roles.find((r) => r.role_id === invite.role_id);
-        const { error: roleError } = await supabase.rpc('assign_user_role', { p_user_id: userId, p_role_id: invite.role_id, p_organisation_id: null, p_effective_from: new Date().toISOString(), p_effective_to: null, p_reason: invite.reason });
+        const { error: roleError } = await supabase.rpc('assign_user_role', { p_user_id: userId, p_role_id: invite.role_id, p_organisation_id: data.roles.find((r) => r.role_id === invite.role_id)?.scope_type === 'ORGANISATION' ? data.organisation_id : null, p_effective_from: new Date().toISOString(), p_effective_to: null, p_reason: invite.reason });
         if (roleError) throw new Error('Employee record saved, but role assignment failed: ' + roleError.message);
         setNotice('Invitation sent and employee record created' + (role ? '. Role assigned: ' + role.role_name : '') + '.');
       } else setNotice('Invitation sent and employee record created. Assign a system role before the employee can access the workspace.');
@@ -109,7 +109,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
 
   async function assignRole(event: FormEvent) {
     event.preventDefault(); if (!employee || !roleForm.role_id) return; setBusy(true); setError('');
-    const { error: roleError } = await supabase.rpc('assign_user_role', { p_user_id: employee.user_id, p_role_id: roleForm.role_id, p_organisation_id: null, p_effective_from: new Date().toISOString(), p_effective_to: null, p_reason: roleForm.reason });
+    const { error: roleError } = await supabase.rpc('assign_user_role', { p_user_id: employee.user_id, p_role_id: roleForm.role_id, p_organisation_id: data.roles.find((r) => r.role_id === roleForm.role_id)?.scope_type === 'ORGANISATION' ? data.organisation_id : null, p_effective_from: new Date().toISOString(), p_effective_to: null, p_reason: roleForm.reason });
     if (roleError) setError(roleError.message); else { setNotice('Role assigned. The employee must sign in again or refresh their session for updated access.'); setRoleForm({ role_id: '', reason: 'Role assignment' }); await load(); }
     setBusy(false);
   }
