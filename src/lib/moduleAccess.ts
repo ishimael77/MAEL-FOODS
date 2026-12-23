@@ -1,5 +1,6 @@
 export const modulePermissionPrefixes: Record<string, string[]> = {
   sales: ['sales.'],
+  partnerships: ['partnerships.'],
   organisations: ['org.organisations.', 'org.contacts.', 'org.addresses.', 'org.verifications.', 'crm.customers.', 'procurement.suppliers.'],
   catalogue: ['catalog.products.', 'catalog.categories.'],
   'supplier-pricing': ['catalog.supplier_products.', 'catalog.supplier_prices.'],
