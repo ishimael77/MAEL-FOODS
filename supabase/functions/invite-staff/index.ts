@@ -12,7 +12,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: { ...cors, "Content-Type": "application/json" } });
   try {
     const url = Deno.env.get("SUPABASE_URL");
-    const anon = Deno.env.get("SUPABASE_ANON_KEY");
+    const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
     const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (!url || !anon || !service) throw new Error("Server authentication configuration is incomplete.");
     const authorization = req.headers.get("Authorization");
@@ -33,10 +33,8 @@ Deno.serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: "A valid work email and employee name are required." }), { status: 400, headers: { ...cors, "Content-Type": "application/json" } });
     }
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const redirectTo = req.headers.get("origin") || undefined;
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { display_name: displayName },
-      ...(redirectTo ? { redirectTo } : {}),
     });
     if (error) throw error;
     if (!data.user) throw new Error("Invitation did not return a user record.");
