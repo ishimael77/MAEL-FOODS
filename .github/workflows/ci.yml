@@ -34,5 +34,7 @@ jobs:
           if-no-files-found: error
       - name: Enforce dependency security threshold
         run: npm audit --audit-level=high
+      - name: Role-based module access tests
+        run: npm test
       - name: TypeScript validation and production build
         run: npm run build
