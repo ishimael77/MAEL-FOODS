@@ -170,6 +170,10 @@ export default function App() {
     return () => { active = false; };
   }, [supabase, session?.user.id]);
 
+  useEffect(() => {
+    if (!canAccessModule(active, permissions)) setActive('dashboard');
+  }, [active, permissions]);
+
   async function login(email: string, password: string) {
     if (!supabase) throw new Error('Supabase is not configured.');
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -201,10 +205,6 @@ export default function App() {
 
   const activeModuleId = canAccessModule(active, permissions) ? active : 'dashboard';
   const selected = MODULES.find(item => item.id === activeModuleId) ?? MODULES[0];
-  useEffect(() => {
-    if (!canAccessModule(active, permissions)) setActive('dashboard');
-  }, [active, permissions]);
-
   const displayName = session.user.email?.split('@')[0]?.replace(/[._-]/g, ' ') ?? 'Team member';
 
   return (
