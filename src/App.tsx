@@ -7,6 +7,7 @@ import {
   Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
+import { canAccessModule } from './lib/moduleAccess';
 const OrganisationsModule = lazy(() => import('./components/OrganisationsModule'));
 const ProductCatalogueModule = lazy(() => import('./components/ProductCatalogueModule'));
 const SupplierProductPricingModule = lazy(() => import('./components/SupplierProductPricingModule'));
@@ -48,29 +49,6 @@ const MODULES: ModuleItem[] = [
 ];
 
 const groups = ['WORKSPACE', 'COMMERCIAL', 'OPERATIONS', 'CONTROL', 'INSIGHT', 'ADMINISTRATION'];
-
-const modulePermissionPrefixes: Record<string, string[]> = {
-  sales: ['sales.'],
-  organisations: ['org.organisations.', 'org.contacts.', 'org.addresses.', 'org.verifications.', 'crm.customers.', 'procurement.suppliers.'],
-  catalogue: ['catalog.products.', 'catalog.categories.'],
-  'supplier-pricing': ['catalog.supplier_products.', 'catalog.supplier_prices.'],
-  procurement: ['procurement.'],
-  inventory: ['inventory.', 'procurement.receipts.', 'procurement.quality.'],
-  logistics: ['logistics.'],
-  finance: ['finance.'],
-  people: ['identity.', 'hr.'],
-  governance: ['governance.', 'risk.', 'audit.records.'],
-  reports: ['sales.', 'inventory.', 'finance.', 'logistics.', 'governance.', 'risk.', 'audit.records.'],
-  documents: ['documents.files.', 'documents.records.'],
-  settings: ['system.settings.', 'platform.settings.'],
-};
-
-function canAccessModule(moduleId: string, permissions: string[]) {
-  if (moduleId === 'dashboard') return true;
-  const prefixes = modulePermissionPrefixes[moduleId] ?? [];
-  return permissions.some(permission => prefixes.some(prefix => permission.startsWith(prefix)));
-}
-
 
 
 function ConfigurationNotice() {
@@ -221,7 +199,12 @@ export default function App() {
     </main>
   );
 
-  const selected = MODULES.find(item => item.id === active) ?? MODULES[0];
+  const activeModuleId = canAccessModule(active, permissions) ? active : 'dashboard';
+  const selected = MODULES.find(item => item.id === activeModuleId) ?? MODULES[0];
+  useEffect(() => {
+    if (!canAccessModule(active, permissions)) setActive('dashboard');
+  }, [active, permissions]);
+
   const displayName = session.user.email?.split('@')[0]?.replace(/[._-]/g, ' ') ?? 'Team member';
 
   return (
@@ -239,7 +222,7 @@ export default function App() {
           </div>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 pb-4">
-          {groups.map(group => (
+          {groups.filter(group => MODULES.some(item => item.group === group && canAccessModule(item.id, permissions))).map(group => (
             <div key={group} className="mb-5">
               <p className="px-3 pb-2 text-[10px] font-bold tracking-[.16em] text-stone-400">{group}</p>
               {MODULES.filter(item => item.group === group && canAccessModule(item.id, permissions)).map(item => {
@@ -271,7 +254,7 @@ export default function App() {
 
         <main className="mx-auto max-w-7xl p-5 sm:p-8">
           <Suspense fallback={<section className="rounded-2xl border border-stone-200 bg-white p-8 text-sm text-stone-500">Loading module…</section>}>
-            {active === 'dashboard' ? <>
+            {activeModuleId === 'dashboard' ? <>
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div><p className="text-sm text-stone-500">{new Intl.DateTimeFormat('en-TZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p><h2 className="mt-1 text-3xl font-semibold tracking-tight">Company overview</h2><p className="mt-2 text-sm text-stone-500">Your controlled operating workspace is connected.</p></div>
               <div className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Authenticated as {session.user.email}</div>
@@ -304,7 +287,7 @@ export default function App() {
               </div>
             </section>
             <p className="mt-8 text-xs leading-5 text-stone-400">Live financial and inventory KPIs are intentionally not fabricated. They will appear after secure reporting views and verified operational transactions are connected.</p>
-          </> : active === 'organisations' ? <OrganisationsModule supabase={supabase} /> : active === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : active === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : active === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : active === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : active === 'logistics' ? <LogisticsModule supabase={supabase} permissions={permissions} /> : active === 'governance' ? <GovernanceModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : active === 'people' ? <PeopleModule supabase={supabase} permissions={permissions} /> : active === 'reports' ? <ReportsModule supabase={supabase} permissions={permissions} /> : active === 'documents' ? <DocumentsModule supabase={supabase} permissions={permissions} /> : active === 'settings' ? <SettingsModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
+          </> : activeModuleId === 'organisations' ? <OrganisationsModule supabase={supabase} /> : activeModuleId === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'logistics' ? <LogisticsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'governance' ? <GovernanceModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'people' ? <PeopleModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'reports' ? <ReportsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'documents' ? <DocumentsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'settings' ? <SettingsModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><selected.icon size={22} /></div>
             <p className="mt-6 text-xs font-bold tracking-[.16em] text-orange-600">{selected.group}</p>
             <h2 className="mt-2 text-3xl font-semibold">{selected.label}</h2>
