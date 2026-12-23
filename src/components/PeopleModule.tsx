@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { RefreshCw, Users, ShieldCheck, UserPlus, Building2, BriefcaseBusiness, Pencil, X, Save, Mail, KeyRound } from 'lucide-react';
+import { RefreshCw, ShieldCheck, UserPlus, Pencil, X, Save, KeyRound } from 'lucide-react';
 
 type Row = Record<string, any>;
 type Data = { users: Row[]; roles: Row[]; departments: Row[]; positions: Row[] };
@@ -27,6 +28,8 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
   const [position, setPosition] = useState({ position_code: '', position_title: '', department_id: '', reports_to_position_id: '', job_grade: '', position_description: '', is_managerial: false });
   const [edit, setEdit] = useState({ employee_number: '', department_id: '', position_id: '', manager_user_id: '', employment_type: 'FULL_TIME', employment_status: 'ONBOARDING', hire_date: '', probation_end_date: '', contract_end_date: '', work_location: '' });
   const [roleForm, setRoleForm] = useState({ role_id: '', reason: 'Role assignment' });
+  const [profile, setProfile] = useState({ display_name: '', phone_number: '', preferred_language: 'en' });
+  const [profileSaving, setProfileSaving] = useState(false);
 
   const canUsers = permissions.includes('identity.users.read');
   const canRoles = permissions.includes('identity.roles.read');
@@ -46,6 +49,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     setLoading(false);
   }, [supabase]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { const me = data.users.find((u) => u.user_id === userId); if (me) setProfile({ display_name: me.display_name || '', phone_number: me.phone_number || '', preferred_language: me.preferred_language || 'en' }); }, [data.users, userId]);
 
   const visibleUsers = useMemo(() => data.users.filter((u) => [u.display_name, u.phone_number, u.profile_status, u.employee?.employee_number, u.employee?.department_name, u.employee?.position_title, ...(u.role_assignments || []).map((r: Row) => r.role_name)].join(' ').toLowerCase().includes(search.toLowerCase())), [data.users, search]);
   const filteredRoles = data.roles.filter((r) => [r.role_code, r.role_name, r.role_description, ...(r.permission_codes || [])].join(' ').toLowerCase().includes(search.toLowerCase()));
@@ -59,7 +63,14 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     setEdit({ employee_number: e.employee_number || '', department_id: e.department_id || '', position_id: e.position_id || '', manager_user_id: e.manager_user_id || '', employment_type: e.employment_type || 'FULL_TIME', employment_status: e.employment_status || 'ONBOARDING', hire_date: e.hire_date || '', probation_end_date: e.probation_end_date || '', contract_end_date: e.contract_end_date || '', work_location: e.work_location || '' });
   }
 
-  async function inviteStaff(event: React.FormEvent) {
+  async function saveMyProfile(event: FormEvent) {
+    event.preventDefault(); setProfileSaving(true); setError('');
+    const { error: profileError } = await supabase.rpc('update_my_staff_profile', { p_display_name: profile.display_name, p_phone_number: profile.phone_number || null, p_preferred_language: profile.preferred_language });
+    if (profileError) setError(profileError.message); else { setNotice('Your profile details were updated.'); await load(); }
+    setProfileSaving(false);
+  }
+
+  async function inviteStaff(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
       const { data: invited, error: inviteError } = await supabase.functions.invoke('invite-staff', { body: { email: invite.email, display_name: invite.display_name, phone_number: invite.phone_number } });
@@ -85,7 +96,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     finally { setBusy(false); }
   }
 
-  async function saveEmployee(event: React.FormEvent) {
+  async function saveEmployee(event: FormEvent) {
     event.preventDefault(); if (!employee) return; setBusy(true); setError('');
     const { error: saveError } = await supabase.rpc('save_employee_record', {
       p_user_id: employee.user_id, p_employee_number: edit.employee_number, p_department_id: edit.department_id, p_position_id: edit.position_id,
@@ -96,7 +107,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     setBusy(false);
   }
 
-  async function assignRole(event: React.FormEvent) {
+  async function assignRole(event: FormEvent) {
     event.preventDefault(); if (!employee || !roleForm.role_id) return; setBusy(true); setError('');
     const { error: roleError } = await supabase.rpc('assign_user_role', { p_user_id: employee.user_id, p_role_id: roleForm.role_id, p_organisation_id: null, p_effective_from: new Date().toISOString(), p_effective_to: null, p_reason: roleForm.reason });
     if (roleError) setError(roleError.message); else { setNotice('Role assigned. The employee must sign in again or refresh their session for updated access.'); setRoleForm({ role_id: '', reason: 'Role assignment' }); await load(); }
@@ -111,14 +122,14 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     setBusy(false);
   }
 
-  async function saveDepartment(event: React.FormEvent) {
+  async function saveDepartment(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     const { error: saveError } = await supabase.rpc('manage_hr_department', { p_department_id: null, p_department_code: department.department_code, p_department_name: department.department_name, p_parent_department_id: department.parent_department_id || null, p_department_head_user_id: department.department_head_user_id || null, p_is_active: true });
     if (saveError) setError(saveError.message); else { setShowDepartment(false); setDepartment({ department_code: '', department_name: '', parent_department_id: '', department_head_user_id: '' }); setNotice('Department created.'); await load(); }
     setBusy(false);
   }
 
-  async function savePosition(event: React.FormEvent) {
+  async function savePosition(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     const { error: saveError } = await supabase.rpc('manage_hr_position', { p_position_id: null, p_position_code: position.position_code, p_position_title: position.position_title, p_department_id: position.department_id, p_reports_to_position_id: position.reports_to_position_id || null, p_job_grade: position.job_grade || null, p_position_description: position.position_description || null, p_is_managerial: position.is_managerial, p_is_active: true });
     if (saveError) setError(saveError.message); else { setShowPosition(false); setPosition({ position_code: '', position_title: '', department_id: '', reports_to_position_id: '', job_grade: '', position_description: '', is_managerial: false }); setNotice('Position created.'); await load(); }
@@ -133,6 +144,7 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Employees',data.users.filter((u) => !!u.employee).length],['Departments',data.departments.length],['Positions',data.positions.length],['Active role assignments',activeAssignments]].map(([label,value])=><div key={String(label)} className="rounded-xl border bg-white p-4"><p className="text-xs text-stone-500">{label}</p><p className="mt-1 text-2xl font-semibold">{value}</p></div>)}</div>
+    <section className="rounded-xl border bg-white p-4 sm:p-5"><div><h3 className="font-semibold">My staff profile</h3><p className="mt-1 text-xs text-stone-500">You can maintain your own name, contact number and language. Employment placement and system permissions remain administrator-controlled.</p></div><form onSubmit={saveMyProfile} className="mt-4 grid gap-3 sm:grid-cols-3"><label className={labelClass}>Display name<input required value={profile.display_name} onChange={e=>setProfile({...profile,display_name:e.target.value})} className={inputClass}/></label><label className={labelClass}>Phone number<input value={profile.phone_number} onChange={e=>setProfile({...profile,phone_number:e.target.value})} className={inputClass}/></label><label className={labelClass}>Preferred language<select value={profile.preferred_language} onChange={e=>setProfile({...profile,preferred_language:e.target.value})} className={inputClass}><option value="en">English</option><option value="sw">Kiswahili</option></select></label><div className="sm:col-span-3 flex justify-end"><button disabled={profileSaving} className="rounded-lg border px-4 py-2 text-sm font-semibold">{profileSaving?'Saving…':'Save my profile'}</button></div></form></section>
     <section className="overflow-hidden rounded-xl border bg-white">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex flex-wrap gap-1">{[['staff','Staff & profiles',canUsers||canHRRead],['structure','Departments & positions',canHRRead||canManageStructure],['roles','Roles & permissions',canRoles]].filter((x)=>x[2]).map((x)=><button key={x[0]} onClick={()=>setTab(x[0])} className={tab===x[0]?'rounded-lg bg-orange-50 px-3 py-2 text-sm font-semibold text-orange-700':'rounded-lg px-3 py-2 text-sm text-stone-600 hover:bg-stone-50'}>{x[1]}</button>)}</div><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Search employees, departments or roles" className="rounded-lg border px-3 py-2 text-sm"/></div>
       {loading?<p className="p-10 text-center text-sm text-stone-400">Loading workforce records…</p>:<>
