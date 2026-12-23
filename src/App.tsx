@@ -49,6 +49,30 @@ const MODULES: ModuleItem[] = [
 
 const groups = ['WORKSPACE', 'COMMERCIAL', 'OPERATIONS', 'CONTROL', 'INSIGHT', 'ADMINISTRATION'];
 
+const modulePermissionPrefixes: Record<string, string[]> = {
+  sales: ['sales.'],
+  organisations: ['org.organisations.', 'org.contacts.', 'org.addresses.', 'org.verifications.', 'crm.customers.', 'procurement.suppliers.'],
+  catalogue: ['catalog.products.', 'catalog.categories.'],
+  'supplier-pricing': ['catalog.supplier_products.', 'catalog.supplier_prices.'],
+  procurement: ['procurement.'],
+  inventory: ['inventory.', 'procurement.receipts.', 'procurement.quality.'],
+  logistics: ['logistics.'],
+  finance: ['finance.'],
+  people: ['identity.', 'hr.'],
+  governance: ['governance.', 'risk.', 'audit.records.'],
+  reports: ['sales.', 'inventory.', 'finance.', 'logistics.', 'governance.', 'risk.', 'audit.records.'],
+  documents: ['documents.files.', 'documents.records.'],
+  settings: ['system.settings.', 'platform.settings.'],
+};
+
+function canAccessModule(moduleId: string, permissions: string[]) {
+  if (moduleId === 'dashboard') return true;
+  const prefixes = modulePermissionPrefixes[moduleId] ?? [];
+  return permissions.some(permission => prefixes.some(prefix => permission.startsWith(prefix)));
+}
+
+
+
 function ConfigurationNotice() {
   return (
     <main className="min-h-screen bg-[#f7f7f5] flex items-center justify-center p-6">
@@ -218,7 +242,7 @@ export default function App() {
           {groups.map(group => (
             <div key={group} className="mb-5">
               <p className="px-3 pb-2 text-[10px] font-bold tracking-[.16em] text-stone-400">{group}</p>
-              {MODULES.filter(item => item.group === group).map(item => {
+              {MODULES.filter(item => item.group === group && canAccessModule(item.id, permissions)).map(item => {
                 const Icon = item.icon;
                 return <button key={item.id} onClick={() => { setActive(item.id); setMobileOpen(false); }} className={`mb-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition ${active === item.id ? 'bg-orange-50 font-semibold text-orange-700' : 'text-stone-600 hover:bg-stone-50'}`}>
                   <Icon size={17} /><span className="flex-1">{item.label}</span>{item.state === 'building' && <span className="h-1.5 w-1.5 rounded-full bg-stone-300" />}
