@@ -43,13 +43,15 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    const result = await supabase.rpc('list_people_workspace');
-    if (result.error) setError(result.error.message);
-    else setData({ ...emptyData, ...(result.data || {}) });
+    const [workspace, me] = await Promise.all([supabase.rpc('list_people_workspace'), supabase.rpc('get_my_staff_profile')]);
+    if (me.data) setProfile({ display_name: me.data.display_name || '', phone_number: me.data.phone_number || '', preferred_language: me.data.preferred_language || 'en' });
+    if (workspace.error) {
+      if (permissions.some((p) => ['identity.users.read','identity.roles.read','hr.employees.read','hr.employees.create','hr.employees.update'].includes(p))) setError(workspace.error.message);
+      else setData(emptyData);
+    } else setData({ ...emptyData, ...(workspace.data || {}) });
     setLoading(false);
-  }, [supabase]);
+  }, [supabase, permissions]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { const me = data.users.find((u) => u.user_id === userId); if (me) setProfile({ display_name: me.display_name || '', phone_number: me.phone_number || '', preferred_language: me.preferred_language || 'en' }); }, [data.users, userId]);
 
   const visibleUsers = useMemo(() => data.users.filter((u) => [u.display_name, u.phone_number, u.profile_status, u.employee?.employee_number, u.employee?.department_name, u.employee?.position_title, ...(u.role_assignments || []).map((r: Row) => r.role_name)].join(' ').toLowerCase().includes(search.toLowerCase())), [data.users, search]);
   const filteredRoles = data.roles.filter((r) => [r.role_code, r.role_name, r.role_description, ...(r.permission_codes || [])].join(' ').toLowerCase().includes(search.toLowerCase()));
@@ -138,6 +140,8 @@ export default function PeopleModule({ supabase, permissions, userId }: Props) {
 
   const selectedDepartmentPositions = data.positions.filter((p) => p.department_id === invite.department_id && p.is_active);
   const managerCandidates = data.users.filter((u) => u.user_id !== employee?.user_id && u.employee?.employment_status !== 'EXITED');
+
+  if (!canUsers && !canHRRead && !canRoles) return <div className="space-y-5"><header><p className="text-xs font-bold tracking-widest text-orange-600">PEOPLE & WORKFORCE</p><h2 className="mt-2 text-2xl font-semibold">My staff profile</h2><p className="mt-1 text-sm text-stone-500">Maintain your own contact and language details.</p></header>{error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}{notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}<form onSubmit={saveMyProfile} className="max-w-2xl rounded-xl border bg-white p-5"><div className="grid gap-3 sm:grid-cols-2"><label className={labelClass}>Display name<input required value={profile.display_name} onChange={e=>setProfile({...profile,display_name:e.target.value})} className={inputClass}/></label><label className={labelClass}>Phone number<input value={profile.phone_number} onChange={e=>setProfile({...profile,phone_number:e.target.value})} className={inputClass}/></label><label className={labelClass}>Preferred language<select value={profile.preferred_language} onChange={e=>setProfile({...profile,preferred_language:e.target.value})} className={inputClass}><option value="en">English</option><option value="sw">Kiswahili</option></select></label></div><div className="mt-4 flex justify-end"><button disabled={profileSaving} className="rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white">{profileSaving?'Saving…':'Save my profile'}</button></div></form></div>;
 
   return <div className="space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold tracking-widest text-orange-600">PEOPLE & WORKFORCE CONTROL</p><h2 className="mt-2 text-2xl font-semibold">People & organisation</h2><p className="mt-1 text-sm text-stone-500">Employee lifecycle, organisation structure, role access and accountability.</p></div><button onClick={() => void load()} className="flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw size={15}/>Refresh</button></header>
