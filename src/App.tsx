@@ -16,7 +16,7 @@ const SalesModule = lazy(() => import('./components/SalesModule'));
 const FinanceModule = lazy(() => import('./components/FinanceModule'));
 const LogisticsModule = lazy(() => import('./components/LogisticsModule'));
 const GovernanceModule = lazy(() => import('./components/GovernanceModule'));
-const PeopleModule = lazy(() => import('./components/PeopleModule'));
+const PeopleModule = lazy(() => import('./components/PeopleOrganisationModule'));
 const ReportsModule = lazy(() => import('./components/ReportsModule'));
 const DocumentsModule = lazy(() => import('./components/DocumentsModule'));
 const SettingsModule = lazy(() => import('./components/SettingsModule'));
