@@ -35,6 +35,7 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
       data: { display_name: displayName },
+      redirectTo: "https://maelfoods.com/",
     });
     if (error) throw error;
     if (!data.user) throw new Error("Invitation did not return a user record.");
