@@ -25,6 +25,7 @@ export default function PartnershipDocumentsPanel({supabase,partners,permissions
    {(report.blockers?.length>0||report.payment_blockers?.length>0)&&<p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-900">Resolve every mandatory verification blocker before the partner can be verified. Bank confirmation is a separate payment-readiness requirement and does not replace verification approval.</p>}
    <p className="mt-3 text-[10px] text-stone-400">Rules are applied by partner category. Expiry monitoring runs daily at 05:15 Tanzania time (02:15 UTC).</p>
   </div>}
+  {docs.some(d=>d.status==='ACCEPTED'&&d.expiry_date&&new Date(d.expiry_date+'T00:00:00')>=new Date(new Date().toDateString())&&new Date(d.expiry_date+'T00:00:00')<=new Date(Date.now()+30*86400000))&&<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">One or more accepted partner documents expire within 30 days. Request replacement evidence before the expiry date to avoid an automatic verification hold.</p>}
   {canUpload&&partner&&<form onSubmit={upload} className="grid gap-3 rounded-xl border bg-white p-5 md:grid-cols-2">
    <h3 className="font-semibold md:col-span-2">Submit due diligence evidence</h3>
    <label className="text-xs font-semibold text-stone-600">Document type<select className={field+' mt-1'} value={kind} onChange={e=>setKind(e.target.value)}>{types.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
