@@ -7,6 +7,7 @@ import {
   Settings, ShieldCheck, ShoppingCart, Truck, Users, Wallet, X, Eye, EyeOff
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
+import SetPassword from './components/SetPassword';
 import { canAccessModule } from './lib/moduleAccess';
 const OrganisationsModule = lazy(() => import('./components/OrganisationsModule'));
 const ProductCatalogueModule = lazy(() => import('./components/ProductCatalogueModule'));
@@ -146,6 +147,11 @@ function Login({ onLogin, onGoogleLogin }: { onLogin: (email: string, password: 
 }
 
 export default function App() {
+  const [passwordSetupRequired, setPasswordSetupRequired] = useState(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const query = new URLSearchParams(window.location.search);
+    return ['invite', 'recovery'].includes(hash.get('type') || '') || ['invite', 'recovery'].includes(query.get('type') || '');
+  });
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [permissions, setPermissions] = useState<string[] | null>(null);
@@ -226,6 +232,10 @@ export default function App() {
   if (!ready) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Loading secure workspace…</main>;
 
   if (!session) return <Login onLogin={login} onGoogleLogin={loginWithGoogle} />;
+  if (passwordSetupRequired) return <SetPassword supabase={supabase} onComplete={() => {
+    window.history.replaceState({}, document.title, window.location.pathname);
+    setPasswordSetupRequired(false);
+  }} />;
   if (permissions === null) return <main className="min-h-screen grid place-items-center bg-[#f7f7f5] text-sm text-stone-500">Checking your assigned permissions…</main>;
   if (permissionError || permissions.length === 0) return (
     <main className="min-h-screen grid place-items-center bg-[#f7f7f5] p-6">
