@@ -209,7 +209,9 @@ export default function App() {
     if (!supabase) throw new Error('Supabase is not configured.');
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: 'https://maelfoods.com/' },
+      // Return to the origin that initiated sign-in. In production this is
+      // https://ems.maelfoods.com, never the public marketing website.
+      options: { redirectTo: window.location.origin },
     });
     if (error) throw error;
   }
