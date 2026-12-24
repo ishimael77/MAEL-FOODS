@@ -258,7 +258,7 @@ export default function App() {
       {mobileOpen && <button aria-label="Close navigation" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-30 bg-black/30 lg:hidden" />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-stone-200 bg-white transition-transform lg:translate-x-0 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="flex h-20 items-center border-b border-stone-100 px-6">
-          <img src="/mael-foods-logo.svg" alt="MAEL FOODS" className="h-11 w-auto rounded-md" />
+          <img src="/mael-foods-logo.svg" alt="MAEL FOODS" className="h-12 w-auto rounded-md" />
           <button onClick={() => setMobileOpen(false)} className="ml-auto rounded-lg p-2 text-stone-400 lg:hidden" aria-label="Close menu"><X size={18} /></button>
         </div>
         <div className="px-5 py-5">
