@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ReactNode } from 'react';
 import { Activity, AlertTriangle, Boxes, ClipboardList, RefreshCw, ShieldCheck, ShoppingCart, Truck, Wallet } from 'lucide-react';
 
 type Row = Record<string, any>;
 type Props = { supabase: SupabaseClient; permissions: string[] };
 type Source = { data: Row | null; error: string; loading: boolean };
-const empty: Source = { data: null, error: '', loading: false };
 const count = (items: unknown) => Array.isArray(items) ? items.length : 0;
 const number = (value: unknown) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -16,7 +16,7 @@ function Metric({ label, value, detail, icon: Icon }: { label: string; value: st
     <p className="mt-1 text-xs text-stone-500">{detail}</p>
   </article>;
 }
-function Panel({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+function Panel({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return <section className="rounded-xl border border-stone-200 bg-white p-5"><div className="mb-4"><h3 className="font-semibold text-stone-900">{title}</h3><p className="mt-1 text-xs text-stone-500">{subtitle}</p></div>{children}</section>;
 }
 function StatusList({ items, emptyText }: { items: Row[]; emptyText: string }) {
@@ -35,9 +35,9 @@ export default function DashboardModule({ supabase, permissions }: Props) {
     { key: 'sales', rpc: 'list_sales_workspace', allowed: can('sales.orders.read', 'sales.quotations.read', 'sales.invoices.read', 'sales.payments.read') },
     { key: 'procurement', rpc: 'list_procurement_workspace', allowed: can('procurement.purchase_orders.read', 'procurement.purchase_requisitions.read') },
     { key: 'inventory', rpc: 'list_inventory_workspace', allowed: can('inventory.stock.read', 'inventory.movements.read') },
-    { key: 'finance', rpc: 'list_finance_workspace', allowed: can('finance.reports.read', 'finance.journals.read', 'finance.reconciliation.read', 'finance.receivables.read', 'finance.payables.read') },
+    { key: 'finance', rpc: 'list_finance_workspace', allowed: can('finance.reports.read', 'finance.journals.read', 'finance.reconciliation.read') },
     { key: 'logistics', rpc: 'list_logistics_workspace', allowed: can('logistics.dispatches.read', 'logistics.deliveries.read') },
-    { key: 'governance', rpc: 'list_governance_workspace', allowed: can('governance.policies.read', 'governance.policies.manage', 'governance.policies.approve', 'governance.risks.read', 'governance.risks.manage', 'audit.records.read') },
+    { key: 'governance', rpc: 'list_governance_workspace', allowed: can('governance.policies.read', 'governance.policies.manage', 'governance.policies.approve', 'governance.risks.read', 'governance.risks.manage') },
   ];
 
   const load = useCallback(async () => {
