@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
 <title id="title">MAEL FOODS official logo</title>
 <rect width="512" height="512" fill="#F47B20"/>
-<!-- Infinity symbol and stars -->
+<!-- Infinity mark positioned above the wordmark, with clear separation -->
 <path d="M76 184 C76 119 164 112 256 184 C348 112 436 119 436 184 C436 249 348 256 256 184 C164 256 76 249 76 184 Z" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M151 154 L163 179 L190 181 L170 199 L176 226 L151 212 L126 226 L132 199 L112 181 L139 179 Z" fill="#fff"/>
 <path d="M361 154 L373 179 L400 181 L380 199 L386 226 L361 212 L336 226 L342 199 L322 181 L349 179 Z" fill="#fff"/>
-<!-- MAEL wordmark is unobstructed -->
-<text x="70" y="386" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="137" font-weight="900" letter-spacing="-8">MAEL</text>
-<!-- Separate underline and clearly readable FOODS wordmark -->
-<path d="M72 405 H285" stroke="#fff" stroke-width="16" stroke-linecap="square"/>
-<text x="297" y="458" fill="#075B19" font-family="Arial, Helvetica, sans-serif" font-size="62" font-weight="900" letter-spacing="-1">FOODS</text>
+<!-- MAEL sits below the symbol -->
+<text x="70" y="389" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="137" font-weight="900" letter-spacing="-8">MAEL</text>
+<!-- Underline and FOODS share the same lower band -->
+<path d="M72 400 H285" stroke="#fff" stroke-width="41" stroke-linecap="square"/>
+<text x="297" y="439" fill="#075B19" font-family="Arial, Helvetica, sans-serif" font-size="46" font-weight="900" letter-spacing="-1">FOODS</text>
 </svg>
