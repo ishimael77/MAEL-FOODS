@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseClient } from './lib/supabase';
 import SetPassword from './components/SetPassword';
+const DashboardModule = lazy(() => import('./components/DashboardModule'));
 import { canAccessModule } from './lib/moduleAccess';
 const OrganisationsModule = lazy(() => import('./components/OrganisationsModule'));
 const ProductCatalogueModule = lazy(() => import('./components/ProductCatalogueModule'));
@@ -300,40 +301,7 @@ export default function App() {
 
         <main className="mx-auto max-w-7xl p-5 sm:p-8">
           <Suspense fallback={<section className="rounded-2xl border border-stone-200 bg-white p-8 text-sm text-stone-500">Loading module…</section>}>
-            {activeModuleId === 'dashboard' ? <>
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div><p className="text-sm text-stone-500">{new Intl.DateTimeFormat('en-TZ', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p><h2 className="mt-1 text-3xl font-semibold tracking-tight">Company overview</h2><p className="mt-2 text-sm text-stone-500">Your controlled operating workspace is connected.</p></div>
-              <div className="rounded-xl border border-stone-200 bg-white px-4 py-2.5 text-xs text-stone-500"><span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />Authenticated as {session.user.email}</div>
-            </div>
-            <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: 'Sales & customers', detail: 'Orders, pricing and collections', icon: ShoppingCart },
-                { label: 'Procurement', detail: 'Suppliers and purchasing controls', icon: ClipboardCheck },
-                { label: 'Inventory', detail: 'Warehouse stock and reservations', icon: Package },
-                { label: 'Finance', detail: 'Ledger, cash and reconciliation', icon: Wallet },
-              ].map(card => { const Icon = card.icon; return <div key={card.label} className="rounded-2xl border border-stone-200 bg-white p-5"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><Icon size={19} /></div><h3 className="mt-4 font-semibold">{card.label}</h3><p className="mt-1 text-xs leading-5 text-stone-500">{card.detail}</p><p className="mt-4 text-[11px] font-medium text-stone-400">{card.label === 'Procurement' ? 'Purchase-order draft workflow available' : 'Operational workflow integration in progress'}</p></div>; })}
-            </section>
-            <section className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
-              <div className="rounded-2xl border border-stone-200 bg-white p-6">
-                <div className="flex items-center justify-between"><div><h3 className="font-semibold">Implementation status</h3><p className="mt-1 text-xs text-stone-500">Verified platform foundations</p></div><ShieldCheck className="text-emerald-600" size={21} /></div>
-                <div className="mt-6 space-y-4">
-                  {[
-                    ['Supabase authentication client', 'Connected client configuration'],
-                    ['PostgreSQL business domains', 'Database schemas and tables exist'],
-                    ['Database access controls', 'Row-level security enabled on most business tables'],
-                    ['Operational workflows', 'Require application integration and end-to-end tests'],
-                  ].map(([label, detail], i) => <div key={label} className="flex items-start gap-3"><div className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${i < 3 ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{i < 3 ? <ShieldCheck size={14} /> : <Activity size={14} />}</div><div><p className="text-sm font-medium">{label}</p><p className="mt-1 text-xs text-stone-500">{detail}</p></div></div>)}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-[#183f30] p-6 text-white">
-                <p className="text-xs font-bold tracking-[.16em] text-orange-300">OPERATING STANDARD</p>
-                <h3 className="mt-3 text-2xl font-semibold">Control first. Scale with confidence.</h3>
-                <p className="mt-3 text-sm leading-6 text-emerald-100/75">MAEL FOODS operates as a principal trader. Purchasing, inventory, fulfilment, invoicing and accounting must remain connected and auditable.</p>
-                <div className="mt-6 flex items-center gap-2 text-xs text-emerald-100/80"><ShieldCheck size={15} /> Role-based permissions and maker-checker controls</div>
-              </div>
-            </section>
-            <p className="mt-8 text-xs leading-5 text-stone-400">Live financial and inventory KPIs are intentionally not fabricated. They will appear after secure reporting views and verified operational transactions are connected.</p>
-          </> : activeModuleId === 'organisations' ? <OrganisationsModule supabase={supabase} /> : activeModuleId === 'partnerships' ? <PartnershipsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'logistics' ? <LogisticsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'governance' ? <GovernanceModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'people' ? <PeopleModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'reports' ? <ReportsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'documents' ? <DocumentsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'settings' ? <SettingsModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
+            {activeModuleId === 'dashboard' ? <DashboardModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'organisations' ? <OrganisationsModule supabase={supabase} /> : activeModuleId === 'partnerships' ? <PartnershipsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'catalogue' ? <ProductCatalogueModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'supplier-pricing' ? <SupplierProductPricingModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'procurement' ? <ProcurementModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'inventory' ? <InventoryModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'sales' ? <SalesModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'finance' ? <FinanceModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'logistics' ? <LogisticsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'governance' ? <GovernanceModule supabase={supabase} permissions={permissions} userId={session.user.id} /> : activeModuleId === 'people' ? <PeopleModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'reports' ? <ReportsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'documents' ? <DocumentsModule supabase={supabase} permissions={permissions} /> : activeModuleId === 'settings' ? <SettingsModule supabase={supabase} permissions={permissions} /> : <section className="rounded-2xl border border-stone-200 bg-white p-8 sm:p-10">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><selected.icon size={22} /></div>
             <p className="mt-6 text-xs font-bold tracking-[.16em] text-orange-600">{selected.group}</p>
             <h2 className="mt-2 text-3xl font-semibold">{selected.label}</h2>
