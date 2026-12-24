@@ -35,8 +35,9 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await caller.auth.getUser(token);
     if (authError || !authData.user) return new Response(JSON.stringify({ error: "Invalid session" }), { status: 401, headers: { ...headers, "Content-Type": "application/json" } });
     const { data: perms, error: permError } = await caller.rpc("current_user_permissions", { p_organisation_id: null });
-    if (permError || !Array.isArray(perms) || !perms.some((p: { permission_code: string }) => p.permission_code === "identity.users.invite")) {
-      return new Response(JSON.stringify({ error: "You are not authorised to invite staff." }), { status: 403, headers: { ...headers, "Content-Type": "application/json" } });
+    const permissionCodes = Array.isArray(perms) ? perms.map((p: { permission_code: string }) => p.permission_code) : [];
+    if (permError || !permissionCodes.includes("identity.users.invite") || !permissionCodes.includes("hr.employees.create")) {
+      return new Response(JSON.stringify({ error: "You are not authorised to invite and create employee records." }), { status: 403, headers: { ...headers, "Content-Type": "application/json" } });
     }
     const body = await req.json();
     const email = String(body.email ?? "").trim().toLowerCase();
