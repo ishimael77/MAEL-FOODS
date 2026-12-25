@@ -27,6 +27,7 @@ function StatusList({ items, emptyText }: { items: Row[]; emptyText: string }) {
 export default function DashboardModule({ supabase, permissions }: Props) {
   const [sources, setSources] = useState<Record<string, Source>>({});
   const [dashboardContext, setDashboardContext] = useState<DashboardContext | null>(null);
+  const [boardSummary, setBoardSummary] = useState<Row | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -35,6 +36,7 @@ export default function DashboardModule({ supabase, permissions }: Props) {
     setLoading(true);
     setLoadError('');
     setSources({});
+    setBoardSummary(null);
 
     const contextResult = await supabase.rpc('get_my_dashboard_context');
     if (contextResult.error || !contextResult.data) {
@@ -46,6 +48,15 @@ export default function DashboardModule({ supabase, permissions }: Props) {
 
     const context = contextResult.data as DashboardContext;
     setDashboardContext(context);
+
+    if (context.tier === 'BOARD') {
+      const summaryResult = await supabase.rpc('get_board_dashboard_summary');
+      if (summaryResult.error) {
+        setLoadError('The Board enterprise summary could not be loaded: ' + summaryResult.error.message);
+      } else {
+        setBoardSummary(summaryResult.data || {});
+      }
+    }
 
     // Department and officer views must not call company-wide workspace RPCs.
     // Their scoped KPI and assigned-task endpoints will be enabled after the
@@ -105,6 +116,16 @@ export default function DashboardModule({ supabase, permissions }: Props) {
       <div className="flex items-center gap-3"><p className="hidden text-xs text-stone-400 sm:block">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString() : 'Not yet refreshed'}</p><button onClick={() => void load()} disabled={loading} className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/>Refresh</button></div>
     </header>
     {loadError && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{loadError}</p>}
+    {dashboardContext?.tier === 'BOARD' && boardSummary && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Metric label="Sales orders" value={Number(boardSummary.sales_orders || 0)} detail="Enterprise-wide count" icon={ShoppingCart}/>
+      <Metric label="Purchase orders" value={Number(boardSummary.purchase_orders || 0)} detail="Enterprise-wide count" icon={ClipboardList}/>
+      <Metric label="Stock lines" value={Number(boardSummary.stock_lines || 0)} detail="Product/warehouse lines" icon={Boxes}/>
+      <Metric label="Dispatch records" value={Number(boardSummary.dispatch_records || 0)} detail="Enterprise-wide count" icon={Truck}/>
+      <Metric label="Outstanding customer invoices" value={Number(boardSummary.outstanding_customer_invoices || 0)} detail="Positive balances only" icon={Wallet}/>
+      <Metric label="Outstanding supplier bills" value={Number(boardSummary.outstanding_supplier_bills || 0)} detail="Positive balances only" icon={Wallet}/>
+      <Metric label="Open risks" value={Number(boardSummary.open_risks || 0)} detail="Excludes closed risks" icon={ShieldCheck}/>
+      <Metric label="Pending approvals" value={Number(boardSummary.pending_approvals || 0)} detail="Awaiting a decision" icon={ClipboardList}/>
+    </div>}
     {loading && !dashboardContext ? <div className="rounded-xl border bg-white p-10 text-center text-sm text-stone-500">Verifying your dashboard access…</div> : !dashboardContext ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-8"><h3 className="font-semibold text-amber-900">Dashboard access could not be verified</h3><p className="mt-1 text-sm text-amber-800">The secure role-context service is unavailable. No company data has been loaded. Contact an authorised administrator.</p></div> : dashboardContext.tier === 'DEPARTMENT' ? <div className="rounded-xl border border-stone-200 bg-white p-8"><h3 className="font-semibold text-stone-900">Department performance workspace</h3><p className="mt-2 text-sm text-stone-600">{dashboardContext.department_name ? `Department: ${dashboardContext.department_name}` : 'No department is linked to your employee record yet.'}</p><p className="mt-3 text-sm text-stone-500">{dashboardContext.department_assigned ? 'Department-scoped KPI reporting is being connected to verified department ownership. Company-wide records are intentionally withheld from this view until that scoping is complete.' : 'Ask an authorised HR administrator to link your active employee record to the correct department. Department KPIs will remain unavailable until then.'}</p></div> : dashboardContext.tier === 'OFFICER' ? <div className="rounded-xl border border-stone-200 bg-white p-8"><h3 className="font-semibold text-stone-900">My work queue</h3><p className="mt-2 text-sm text-stone-600">{dashboardContext.department_name ? `Department: ${dashboardContext.department_name}` : 'Your department has not yet been linked.'}</p><p className="mt-3 text-sm text-stone-500">Only tasks assigned to your account will appear here. The assigned-task feed is not yet connected, so company-wide dashboards are withheld.</p></div> : dashboardContext.tier === 'NO_ROLE' ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-8"><h3 className="font-semibold text-amber-900">No active staff role</h3><p className="mt-1 text-sm text-amber-800">An authorised administrator must assign and activate your staff role before dashboard information is available.</p></div> : !hasSources ? <div className="rounded-xl border bg-white p-8"><h3 className="font-semibold">No dashboard data permissions</h3><p className="mt-1 text-sm text-stone-500">Your verified role has no read permissions for the dashboard sources currently available.</p></div> : <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {data('sales') && <Metric label="Sales orders" value={count(salesOrders)} detail={count(quotations) + ' quotations recorded'} icon={ShoppingCart}/>}
