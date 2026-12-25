@@ -20,8 +20,7 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM public.current_user_permissions(NULL::uuid) p
+    SELECT 1 FROM public.current_user_permissions(NULL::uuid) p
     WHERE p.permission_code='governance.policies.approve'
   ) THEN
     RAISE EXCEPTION 'Board approval permission required' USING ERRCODE='42501';
@@ -51,8 +50,7 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
-    SELECT 1
-    FROM governance.doa_approval_thresholds
+    SELECT 1 FROM governance.doa_approval_thresholds
     WHERE policy_version_id=p_policy_version_id AND is_active
   ) THEN
     RAISE EXCEPTION 'Active thresholds are required';
@@ -66,7 +64,10 @@ BEGIN
     t.step_number,
     t.required_approvals,
     r.role_code,
-    count(DISTINCT ur.user_id)::integer AS active_approvers
+    count(DISTINCT ur.user_id) FILTER (
+      WHERE p.user_id IS NOT NULL
+        AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+    )::integer AS active_approvers
   INTO v_missing
   FROM governance.doa_approval_thresholds t
   JOIN identity.roles r ON r.role_id=t.approver_role_id AND r.is_active
@@ -86,12 +87,12 @@ BEGIN
     ON m.user_id=ur.user_id
    AND m.organisation_id=v_organisation_id
    AND m.membership_status='ACTIVE'
-  WHERE t.policy_version_id=p_policy_version_id
-    AND t.is_active
-    AND (ur.user_id IS NULL OR p.user_id IS NOT NULL)
-    AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+  WHERE t.policy_version_id=p_policy_version_id AND t.is_active
   GROUP BY t.transaction_type,t.currency_code,t.step_number,t.required_approvals,r.role_code
-  HAVING count(DISTINCT ur.user_id)<t.required_approvals
+  HAVING count(DISTINCT ur.user_id) FILTER (
+    WHERE p.user_id IS NOT NULL
+      AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+  ) < t.required_approvals
   ORDER BY t.transaction_type,t.currency_code,t.step_number
   LIMIT 1;
 
@@ -130,9 +131,7 @@ BEGIN
     policy_version_id,event_type,actor_user_id,reason,event_detail
   )
   VALUES(
-    p_policy_version_id,
-    'ACTIVATED',
-    auth.uid(),
+    p_policy_version_id,'ACTIVATED',auth.uid(),
     'Board-approved policy version activated by a separate Board member',
     jsonb_build_object('approver_readiness_checked',true)
   );
