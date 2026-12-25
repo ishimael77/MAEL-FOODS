@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, Boxes, ClipboardList, RefreshCw, ShieldCheck, 
 type Row = Record<string, any>;
 type Props = { supabase: SupabaseClient; permissions: string[] };
 type Source = { data: Row | null; error: string; loading: boolean };
+type DashboardContext = { tier: string; role_label: string; role_codes: string[]; department_id: string | null; department_name: string | null; department_assigned: boolean };
 const count = (items: unknown) => Array.isArray(items) ? items.length : 0;
 
 function Metric({ label, value, detail, icon: Icon }: { label: string; value: string | number; detail: string; icon: typeof Activity }) {
@@ -25,23 +26,45 @@ function StatusList({ items, emptyText }: { items: Row[]; emptyText: string }) {
 }
 export default function DashboardModule({ supabase, permissions }: Props) {
   const [sources, setSources] = useState<Record<string, Source>>({});
+  const [dashboardContext, setDashboardContext] = useState<DashboardContext | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState('');
 
-  const can = (...codes: string[]) => codes.some(code => permissions.includes(code));
-  const jobs = [
-    { key: 'sales', rpc: 'list_sales_workspace', allowed: can('sales.orders.read', 'sales.quotations.read', 'sales.invoices.read', 'sales.payments.read') },
-    { key: 'procurement', rpc: 'list_procurement_workspace', allowed: can('procurement.purchase_orders.read', 'procurement.purchase_requisitions.read') },
-    { key: 'inventory', rpc: 'list_inventory_workspace', allowed: can('inventory.stock.read', 'inventory.movements.read') },
-    { key: 'finance', rpc: 'list_finance_workspace', allowed: can('finance.reports.read', 'finance.journals.read', 'finance.reconciliation.read') },
-    { key: 'logistics', rpc: 'list_logistics_workspace', allowed: can('logistics.dispatches.read', 'logistics.deliveries.read') },
-    { key: 'governance', rpc: 'list_governance_workspace', allowed: can('governance.policies.read', 'governance.policies.manage', 'governance.policies.approve', 'governance.risks.read', 'governance.risks.manage') },
-  ];
-
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
+    setSources({});
+
+    const contextResult = await supabase.rpc('get_my_dashboard_context');
+    if (contextResult.error || !contextResult.data) {
+      setDashboardContext(null);
+      setLoadError(contextResult.error?.message || 'Your dashboard access profile could not be verified.');
+      setLoading(false);
+      return;
+    }
+
+    const context = contextResult.data as DashboardContext;
+    setDashboardContext(context);
+
+    // Department and officer views must not call company-wide workspace RPCs.
+    // Their scoped KPI and assigned-task endpoints will be enabled after the
+    // underlying records have reliable department/assignee ownership.
+    if (['DEPARTMENT', 'OFFICER', 'NO_ROLE'].includes(context.tier)) {
+      setLastUpdated(new Date());
+      setLoading(false);
+      return;
+    }
+
+    const can = (...codes: string[]) => codes.some(code => permissions.includes(code));
+    const jobs = [
+      { key: 'sales', rpc: 'list_sales_workspace', allowed: can('sales.orders.read', 'sales.quotations.read', 'sales.invoices.read', 'sales.payments.read') },
+      { key: 'procurement', rpc: 'list_procurement_workspace', allowed: can('procurement.purchase_orders.read', 'procurement.purchase_requisitions.read') },
+      { key: 'inventory', rpc: 'list_inventory_workspace', allowed: can('inventory.stock.read', 'inventory.movements.read') },
+      { key: 'finance', rpc: 'list_finance_workspace', allowed: can('finance.reports.read', 'finance.journals.read', 'finance.reconciliation.read') },
+      { key: 'logistics', rpc: 'list_logistics_workspace', allowed: can('logistics.dispatches.read', 'logistics.deliveries.read') },
+      { key: 'governance', rpc: 'list_governance_workspace', allowed: can('governance.policies.read', 'governance.policies.manage', 'governance.policies.approve', 'governance.risks.read', 'governance.risks.manage', 'governance.approvals.read') },
+    ];
     const permittedJobs = jobs.filter(job => job.allowed);
     const next: Record<string, Source> = {};
     await Promise.all(permittedJobs.map(async job => {
@@ -78,11 +101,11 @@ export default function DashboardModule({ supabase, permissions }: Props) {
 
   return <div className="space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="text-xs font-bold tracking-widest text-orange-600">EXECUTIVE MANAGEMENT</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">Company overview</h2><p className="mt-1 text-sm text-stone-500">A live view of records your assigned role is authorised to access.</p></div>
+      <div><p className="text-xs font-bold tracking-widest text-orange-600">{dashboardContext?.role_label?.toUpperCase() || 'STAFF DASHBOARD'}</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">{dashboardContext?.tier === 'BOARD' ? 'Board oversight' : dashboardContext?.tier === 'AUDIT' ? 'Independent audit overview' : dashboardContext?.tier === 'PLATFORM_ADMIN' ? 'System administration overview' : 'Company overview'}</h2><p className="mt-1 text-sm text-stone-500">A live view limited to your verified role and permissions.</p></div>
       <div className="flex items-center gap-3"><p className="hidden text-xs text-stone-400 sm:block">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString() : 'Not yet refreshed'}</p><button onClick={() => void load()} disabled={loading} className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/>Refresh</button></div>
     </header>
     {loadError && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{loadError}</p>}
-    {loading && !hasSources ? <div className="rounded-xl border bg-white p-10 text-center text-sm text-stone-500">Loading authorised company information…</div> : !hasSources ? <div className="rounded-xl border bg-white p-8"><h3 className="font-semibold">No dashboard data permissions</h3><p className="mt-1 text-sm text-stone-500">Your current role does not include read access to the operational data sources shown here. Ask an authorised administrator to review your role.</p></div> : <>
+    {loading && !dashboardContext ? <div className="rounded-xl border bg-white p-10 text-center text-sm text-stone-500">Verifying your dashboard access…</div> : !dashboardContext ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-8"><h3 className="font-semibold text-amber-900">Dashboard access could not be verified</h3><p className="mt-1 text-sm text-amber-800">The secure role-context service is unavailable. No company data has been loaded. Contact an authorised administrator.</p></div> : dashboardContext.tier === 'DEPARTMENT' ? <div className="rounded-xl border border-stone-200 bg-white p-8"><h3 className="font-semibold text-stone-900">Department performance workspace</h3><p className="mt-2 text-sm text-stone-600">{dashboardContext.department_name ? `Department: ${dashboardContext.department_name}` : 'No department is linked to your employee record yet.'}</p><p className="mt-3 text-sm text-stone-500">{dashboardContext.department_assigned ? 'Department-scoped KPI reporting is being connected to verified department ownership. Company-wide records are intentionally withheld from this view until that scoping is complete.' : 'Ask an authorised HR administrator to link your active employee record to the correct department. Department KPIs will remain unavailable until then.'}</p></div> : dashboardContext.tier === 'OFFICER' ? <div className="rounded-xl border border-stone-200 bg-white p-8"><h3 className="font-semibold text-stone-900">My work queue</h3><p className="mt-2 text-sm text-stone-600">{dashboardContext.department_name ? `Department: ${dashboardContext.department_name}` : 'Your department has not yet been linked.'}</p><p className="mt-3 text-sm text-stone-500">Only tasks assigned to your account will appear here. The assigned-task feed is not yet connected, so company-wide dashboards are withheld.</p></div> : dashboardContext.tier === 'NO_ROLE' ? <div className="rounded-xl border border-amber-200 bg-amber-50 p-8"><h3 className="font-semibold text-amber-900">No active staff role</h3><p className="mt-1 text-sm text-amber-800">An authorised administrator must assign and activate your staff role before dashboard information is available.</p></div> : !hasSources ? <div className="rounded-xl border bg-white p-8"><h3 className="font-semibold">No dashboard data permissions</h3><p className="mt-1 text-sm text-stone-500">Your verified role has no read permissions for the dashboard sources currently available.</p></div> : <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {data('sales') && <Metric label="Sales orders" value={count(salesOrders)} detail={count(quotations) + ' quotations recorded'} icon={ShoppingCart}/>}
         {data('procurement') && <Metric label="Purchase orders" value={count(purchaseOrders)} detail={count(requisitions) + ' requisitions recorded'} icon={ClipboardList}/>}
