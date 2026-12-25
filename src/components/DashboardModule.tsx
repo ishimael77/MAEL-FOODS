@@ -1,0 +1,99 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ReactNode } from 'react';
+import { Activity, AlertTriangle, Boxes, ClipboardList, RefreshCw, ShieldCheck, ShoppingCart, Truck, Wallet } from 'lucide-react';
+
+type Row = Record<string, any>;
+type Props = { supabase: SupabaseClient; permissions: string[] };
+type Source = { data: Row | null; error: string; loading: boolean };
+const count = (items: unknown) => Array.isArray(items) ? items.length : 0;
+const number = (value: unknown) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+function Metric({ label, value, detail, icon: Icon }: { label: string; value: string | number; detail: string; icon: typeof Activity }) {
+  return <article className="rounded-xl border border-stone-200 bg-white p-4">
+    <div className="flex items-center justify-between gap-3"><p className="text-xs font-medium text-stone-500">{label}</p><span className="grid h-9 w-9 place-items-center rounded-lg bg-orange-50 text-orange-700"><Icon size={17}/></span></div>
+    <p className="mt-3 text-2xl font-semibold tabular-nums text-stone-900">{value}</p>
+    <p className="mt-1 text-xs text-stone-500">{detail}</p>
+  </article>;
+}
+function Panel({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+  return <section className="rounded-xl border border-stone-200 bg-white p-5"><div className="mb-4"><h3 className="font-semibold text-stone-900">{title}</h3><p className="mt-1 text-xs text-stone-500">{subtitle}</p></div>{children}</section>;
+}
+function StatusList({ items, emptyText }: { items: Row[]; emptyText: string }) {
+  if (!items.length) return <p className="text-sm text-stone-400">{emptyText}</p>;
+  const grouped = items.reduce((acc: Record<string, number>, item) => { const key = String(item.order_status || item.requisition_status || item.dispatch_status || item.risk_status || item.status || 'UNSPECIFIED'); acc[key] = (acc[key] || 0) + 1; return acc; }, {});
+  return <div className="space-y-2">{Object.entries(grouped).map(([key, value]) => <div key={key} className="flex items-center justify-between rounded-lg bg-stone-50 px-3 py-2 text-xs"><span className="text-stone-600">{key.replaceAll('_', ' ')}</span><strong className="tabular-nums text-stone-900">{value}</strong></div>)}</div>;
+}
+export default function DashboardModule({ supabase, permissions }: Props) {
+  const [sources, setSources] = useState<Record<string, Source>>({});
+  const [loading, setLoading] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [loadError, setLoadError] = useState('');
+
+  const can = (...codes: string[]) => codes.some(code => permissions.includes(code));
+  const jobs = [
+    { key: 'sales', rpc: 'list_sales_workspace', allowed: can('sales.orders.read', 'sales.quotations.read', 'sales.invoices.read', 'sales.payments.read') },
+    { key: 'procurement', rpc: 'list_procurement_workspace', allowed: can('procurement.purchase_orders.read', 'procurement.purchase_requisitions.read') },
+    { key: 'inventory', rpc: 'list_inventory_workspace', allowed: can('inventory.stock.read', 'inventory.movements.read') },
+    { key: 'finance', rpc: 'list_finance_workspace', allowed: can('finance.reports.read', 'finance.journals.read', 'finance.reconciliation.read') },
+    { key: 'logistics', rpc: 'list_logistics_workspace', allowed: can('logistics.dispatches.read', 'logistics.deliveries.read') },
+    { key: 'governance', rpc: 'list_governance_workspace', allowed: can('governance.policies.read', 'governance.policies.manage', 'governance.policies.approve', 'governance.risks.read', 'governance.risks.manage') },
+  ];
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
+    const permittedJobs = jobs.filter(job => job.allowed);
+    const next: Record<string, Source> = {};
+    await Promise.all(permittedJobs.map(async job => {
+      const result = await supabase.rpc(job.rpc);
+      next[job.key] = result.error
+        ? { data: null, error: result.error.message, loading: false }
+        : { data: result.data || {}, error: '', loading: false };
+    }));
+    setSources(next);
+    setLastUpdated(new Date());
+    if (Object.values(next).some(source => source.error)) setLoadError('One or more authorised data sources could not be loaded. Review the affected section below.');
+    setLoading(false);
+  }, [supabase, permissions.join('|')]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const data = (key: string) => sources[key]?.data;
+  const salesOrders: Row[] = data('sales')?.orders || [];
+  const quotations: Row[] = data('sales')?.quotations || [];
+  const purchaseOrders: Row[] = data('procurement')?.purchase_orders || [];
+  const requisitions: Row[] = data('procurement')?.requisitions || [];
+  const stock: Row[] = data('inventory')?.stock || [];
+  const dispatches: Row[] = data('logistics')?.dispatches || [];
+  const risks: Row[] = data('governance')?.risks || [];
+  const receivables: Row[] = data('finance')?.receivables || [];
+  const payables: Row[] = data('finance')?.payables || [];
+  const hasSources = Object.keys(sources).length > 0;
+
+  return <div className="space-y-6">
+    <header className="flex flex-wrap items-end justify-between gap-4">
+      <div><p className="text-xs font-bold tracking-widest text-orange-600">EXECUTIVE MANAGEMENT</p><h2 className="mt-2 text-2xl font-semibold tracking-tight">Company overview</h2><p className="mt-1 text-sm text-stone-500">A live view of records your assigned role is authorised to access.</p></div>
+      <div className="flex items-center gap-3"><p className="hidden text-xs text-stone-400 sm:block">{lastUpdated ? 'Updated ' + lastUpdated.toLocaleTimeString() : 'Not yet refreshed'}</p><button onClick={() => void load()} disabled={loading} className="flex items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm font-medium disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''}/>Refresh</button></div>
+    </header>
+    {loadError && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{loadError}</p>}
+    {loading && !hasSources ? <div className="rounded-xl border bg-white p-10 text-center text-sm text-stone-500">Loading authorised company information…</div> : !hasSources ? <div className="rounded-xl border bg-white p-8"><h3 className="font-semibold">No dashboard data permissions</h3><p className="mt-1 text-sm text-stone-500">Your current role does not include read access to the operational data sources shown here. Ask an authorised administrator to review your role.</p></div> : <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {data('sales') && <Metric label="Sales orders" value={count(salesOrders)} detail={count(quotations) + ' quotations recorded'} icon={ShoppingCart}/>}
+        {data('procurement') && <Metric label="Purchase orders" value={count(purchaseOrders)} detail={count(requisitions) + ' requisitions recorded'} icon={ClipboardList}/>}
+        {data('inventory') && <Metric label="Stock lines" value={count(stock)} detail={number(stock.reduce((sum, row) => sum + Number(row.available_quantity || 0), 0)) + ' available units*'} icon={Boxes}/>}
+        {data('finance') && <Metric label="Open receivables" value={count(receivables)} detail={count(payables) + ' payable records'} icon={Wallet}/>}
+        {data('logistics') && <Metric label="Dispatch records" value={count(dispatches)} detail="Dispatch register" icon={Truck}/>}
+        {data('governance') && <Metric label="Registered risks" value={count(risks)} detail={risks.filter(row => row.risk_status !== 'CLOSED').length + ' not marked closed'} icon={ShieldCheck}/>}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {data('sales') && <Panel title="Sales pipeline" subtitle="Order status distribution"><StatusList items={salesOrders} emptyText="No sales orders have been recorded yet."/></Panel>}
+        {data('procurement') && <Panel title="Procurement pipeline" subtitle="Purchase orders by current status"><StatusList items={purchaseOrders} emptyText="No purchase orders have been recorded yet."/></Panel>}
+        {data('logistics') && <Panel title="Logistics activity" subtitle="Dispatch status distribution"><StatusList items={dispatches} emptyText="No dispatch records have been recorded yet."/></Panel>}
+        {data('governance') && <Panel title="Risk register" subtitle="Current risk status distribution"><StatusList items={risks} emptyText="No risks have been registered."/></Panel>}
+      </div>
+      {Object.keys(sources).filter((key) => sources[key].error).map((key) => <p key={key} className="rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-700">{key}: {sources[key].error}</p>)}
+      <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-5 text-stone-500"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600"/><p>Figures are read directly from authorised source modules. An empty register means no records were returned; it is not evidence that a workflow has passed end-to-end testing. *Available quantities may use different product units and must not be added as a single physical measure. Financial records are counted, not combined across currencies.</p></div>
+    </>}
+  </div>;
+}
