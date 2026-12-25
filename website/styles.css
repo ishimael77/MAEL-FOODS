@@ -19,3 +19,15 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .whatsapp-close{width:30px;height:30px;border:0;border-radius:50%;background:#f1f4f0;color:var(--green);font-size:22px;line-height:1;cursor:pointer}.whatsapp-panel>p{font-size:11px;line-height:1.7;color:#58665c;margin:14px 0}.whatsapp-start{display:flex;align-items:center;justify-content:space-between;padding:13px 15px;border-radius:5px;background:#168b52;color:#fff;font-size:11px;font-weight:800}.whatsapp-start:hover{background:#117543}
 .whatsapp-toggle:focus-visible,.whatsapp-close:focus-visible,.whatsapp-start:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
 @media(max-width:700px){.whatsapp-widget{right:14px;bottom:14px}.whatsapp-toggle{min-height:50px;padding:0 15px}.whatsapp-panel{width:min(330px,calc(100vw - 28px))}}
+
+/* Scroll reveal: content gently lifts and gives a tiny, one-time shake as it enters view. */
+html.motion-ready .scroll-reveal{opacity:0;transform:translate3d(0,24px,0) scale(.99);will-change:opacity,transform}
+html.motion-ready .scroll-reveal.is-visible{animation:mael-scroll-arrive .78s cubic-bezier(.2,.75,.25,1) var(--reveal-delay,0ms) both}
+@keyframes mael-scroll-arrive{
+  0%{opacity:0;transform:translate3d(0,24px,0) rotate(0deg) scale(.99)}
+  58%{opacity:1;transform:translate3d(0,-2px,0) rotate(.65deg) scale(1.005)}
+  72%{transform:translate3d(0,1px,0) rotate(-.45deg) scale(1)}
+  84%{transform:translate3d(0,-1px,0) rotate(.2deg)}
+  100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
+}
+@media(prefers-reduced-motion:reduce){html.motion-ready .scroll-reveal{opacity:1;transform:none;animation:none!important}}
