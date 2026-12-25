@@ -135,7 +135,7 @@ export default function DashboardModule({ supabase, permissions }: Props) {
         {data('finance') && <Metric label="Outstanding supplier bills" value={count(outstandingPayables)} detail={count(payables) + ' total supplier bills in register'} icon={Wallet}/>}
         {data('logistics') && <Metric label="Dispatch records" value={count(dispatches)} detail="Dispatch register" icon={Truck}/>}
         {data('governance') && <Metric label="Open risks" value={count(openRisks)} detail={count(risks) + ' total registered risks'} icon={ShieldCheck}/>}
-        {data('governance') && can('governance.approvals.read') && <Metric label="Pending approvals" value={count(pendingApprovals)} detail={count(approvalRequests) + ' total approval requests'} icon={ClipboardList}/>}
+        {data('governance') && permissions.includes('governance.approvals.read') && <Metric label="Pending approvals" value={count(pendingApprovals)} detail={count(approvalRequests) + ' total approval requests'} icon={ClipboardList}/>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {data('sales') && <Panel title="Sales pipeline" subtitle="Order status distribution"><StatusList items={salesOrders} emptyText="No sales orders have been recorded yet."/></Panel>}
