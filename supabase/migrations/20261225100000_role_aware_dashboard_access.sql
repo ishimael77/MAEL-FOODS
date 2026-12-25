@@ -1,4 +1,40 @@
 -- Stage 1: Resolve the authenticated user's dashboard tier and department.
+-- Board receives enterprise-wide aggregate counts only, not operational row dumps.
+create or replace function public.get_board_dashboard_summary()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $function$
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  if not exists (
+    select 1 from public.current_user_permissions(null::uuid) p
+    where p.role_code = 'BOARD_MEMBER'
+  ) then
+    raise exception 'Board role required' using errcode = '42501';
+  end if;
+
+  return jsonb_build_object(
+    'sales_orders', (select count(*) from sales.sales_orders),
+    'purchase_orders', (select count(*) from procurement.purchase_orders),
+    'stock_lines', (select count(*) from inventory.stock_scopes),
+    'dispatch_records', (select count(*) from logistics.dispatches),
+    'outstanding_customer_invoices', (select count(*) from sales.customer_invoice_balances where outstanding_amount > 0),
+    'outstanding_supplier_bills', (select count(*) from finance.supplier_bill_balances where total_outstanding > 0),
+    'open_risks', (select count(*) from governance.risk_register where risk_status <> 'CLOSED'),
+    'pending_approvals', (select count(*) from governance.approval_requests where request_status = 'PENDING')
+  );
+end;
+$function$;
+
+revoke all on function public.get_board_dashboard_summary() from public, anon;
+grant execute on function public.get_board_dashboard_summary() to authenticated;
+
+
 -- This function returns identity context only; it does not grant access to operational records.
 create or replace function public.get_my_dashboard_context()
 returns jsonb
