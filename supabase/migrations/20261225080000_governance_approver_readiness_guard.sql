@@ -67,6 +67,11 @@ BEGIN
     count(DISTINCT ur.user_id) FILTER (
       WHERE p.user_id IS NOT NULL
         AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+        AND EXISTS (
+          SELECT 1 FROM identity.role_permissions rp
+          JOIN identity.permissions pm ON pm.permission_id=rp.permission_id AND pm.is_active
+          WHERE rp.role_id=r.role_id AND pm.permission_code='governance.approvals.decide'
+        )
     )::integer AS active_approvers
   INTO v_missing
   FROM governance.doa_approval_thresholds t
@@ -92,6 +97,11 @@ BEGIN
   HAVING count(DISTINCT ur.user_id) FILTER (
     WHERE p.user_id IS NOT NULL
       AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+      AND EXISTS (
+        SELECT 1 FROM identity.role_permissions rp
+        JOIN identity.permissions pm ON pm.permission_id=rp.permission_id AND pm.is_active
+        WHERE rp.role_id=r.role_id AND pm.permission_code='governance.approvals.decide'
+      )
   ) < t.required_approvals
   ORDER BY t.transaction_type,t.currency_code,t.step_number
   LIMIT 1;
@@ -223,3 +233,195 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.list_doa_role_readiness() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.list_doa_role_readiness() TO authenticated;
+
+
+-- Enforce approver-role permission and MAEL-HQ scope at decision time.
+-- This closes the gap where a user could hold the threshold role in another
+-- organisation while obtaining the generic decision permission elsewhere.
+CREATE OR REPLACE FUNCTION public.decide_purchase_order_approval(
+  p_approval_request_id uuid,
+  p_decision text,
+  p_reason text
+)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_request governance.approval_requests%ROWTYPE;
+  v_threshold governance.doa_approval_thresholds%ROWTYPE;
+  v_approvals integer;
+  v_next_step integer;
+  v_approver_scope text;
+  v_organisation_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.current_user_permissions(NULL::uuid) p
+    WHERE p.permission_code='governance.approvals.decide'
+  ) THEN
+    RAISE EXCEPTION 'Approval decision permission required' USING ERRCODE='42501';
+  END IF;
+
+  IF p_decision NOT IN ('APPROVE','REJECT')
+     OR nullif(btrim(p_reason),'') IS NULL THEN
+    RAISE EXCEPTION 'A decision and reason are required';
+  END IF;
+
+  SELECT * INTO v_request
+  FROM governance.approval_requests
+  WHERE approval_request_id=p_approval_request_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_request.request_status<>'PENDING' THEN
+    RAISE EXCEPTION 'Approval request is not pending';
+  END IF;
+
+  IF v_request.requested_by=auth.uid() THEN
+    RAISE EXCEPTION 'Maker-checker: requester cannot approve or reject own transaction'
+      USING ERRCODE='42501';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM governance.approval_events e
+    WHERE e.approval_request_id=p_approval_request_id
+      AND e.actor_user_id=auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'The same user cannot approve multiple steps of one transaction'
+      USING ERRCODE='42501';
+  END IF;
+
+  SELECT * INTO v_threshold
+  FROM governance.doa_approval_thresholds t
+  WHERE t.policy_version_id=v_request.policy_version_id
+    AND t.transaction_type=v_request.transaction_type
+    AND t.currency_code=v_request.currency_code
+    AND t.step_number=v_request.current_step
+    AND t.is_active;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'No active approver threshold exists for current step';
+  END IF;
+
+  SELECT organisation_id INTO v_organisation_id
+  FROM org.organisations
+  WHERE organisation_code='MAEL-HQ'
+  LIMIT 1;
+
+  SELECT r.scope_type INTO v_approver_scope
+  FROM identity.roles r
+  WHERE r.role_id=v_threshold.approver_role_id
+    AND r.is_active;
+
+  IF v_approver_scope IS NULL THEN
+    RAISE EXCEPTION 'Approver role is not active';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM identity.role_permissions rp
+    JOIN identity.permissions pm
+      ON pm.permission_id=rp.permission_id
+     AND pm.is_active
+    WHERE rp.role_id=v_threshold.approver_role_id
+      AND pm.permission_code='governance.approvals.decide'
+  ) THEN
+    RAISE EXCEPTION 'The configured approver role does not have approval decision permission'
+      USING ERRCODE='42501';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM identity.user_roles ur
+    JOIN identity.profiles profile
+      ON profile.user_id=ur.user_id
+     AND profile.profile_status='ACTIVE'
+    WHERE ur.user_id=auth.uid()
+      AND ur.role_id=v_threshold.approver_role_id
+      AND ur.revoked_at IS NULL
+      AND ur.effective_from<=now()
+      AND (ur.effective_to IS NULL OR ur.effective_to>now())
+      AND (
+        (v_approver_scope='SYSTEM' AND ur.organisation_id IS NULL)
+        OR
+        (
+          v_approver_scope='ORGANISATION'
+          AND v_organisation_id IS NOT NULL
+          AND ur.organisation_id=v_organisation_id
+          AND EXISTS (
+            SELECT 1
+            FROM org.organisation_memberships m
+            WHERE m.user_id=ur.user_id
+              AND m.organisation_id=v_organisation_id
+              AND m.membership_status='ACTIVE'
+          )
+        )
+      )
+  ) THEN
+    RAISE EXCEPTION 'User does not hold the correctly scoped active role authorised for this approval step'
+      USING ERRCODE='42501';
+  END IF;
+
+  INSERT INTO governance.approval_events(
+    approval_request_id,step_number,decision,reason,actor_user_id
+  )
+  VALUES(
+    p_approval_request_id,
+    v_request.current_step,
+    CASE p_decision WHEN 'APPROVE' THEN 'APPROVED' ELSE 'REJECTED' END,
+    btrim(p_reason),
+    auth.uid()
+  );
+
+  IF p_decision='REJECT' THEN
+    UPDATE governance.approval_requests
+    SET request_status='REJECTED',updated_at=now()
+    WHERE approval_request_id=p_approval_request_id;
+
+    UPDATE procurement.purchase_orders
+    SET order_status='DRAFT',submitted_at=NULL,approved_by=NULL,approved_at=NULL
+    WHERE purchase_order_id=v_request.transaction_id;
+    RETURN;
+  END IF;
+
+  SELECT count(*) INTO v_approvals
+  FROM governance.approval_events e
+  WHERE e.approval_request_id=p_approval_request_id
+    AND e.step_number=v_request.current_step
+    AND e.decision='APPROVED';
+
+  IF v_approvals<v_threshold.required_approvals THEN
+    RETURN;
+  END IF;
+
+  SELECT min(step_number) INTO v_next_step
+  FROM governance.doa_approval_thresholds t
+  WHERE t.policy_version_id=v_request.policy_version_id
+    AND t.transaction_type=v_request.transaction_type
+    AND t.currency_code=v_request.currency_code
+    AND t.is_active
+    AND t.step_number>v_request.current_step;
+
+  IF v_next_step IS NOT NULL THEN
+    UPDATE governance.approval_requests
+    SET current_step=v_next_step,updated_at=now()
+    WHERE approval_request_id=p_approval_request_id;
+    RETURN;
+  END IF;
+
+  UPDATE governance.approval_requests
+  SET request_status='APPROVED',updated_at=now()
+  WHERE approval_request_id=p_approval_request_id;
+
+  UPDATE procurement.purchase_orders
+  SET order_status='APPROVED',approved_by=auth.uid(),approved_at=now()
+  WHERE purchase_order_id=v_request.transaction_id;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.decide_purchase_order_approval(uuid,text,text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.decide_purchase_order_approval(uuid,text,text) TO authenticated;
