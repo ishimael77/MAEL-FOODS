@@ -254,6 +254,11 @@ BEGIN
     RAISE EXCEPTION 'Purchase order no longer matches the submitted approval snapshot';
   END IF;
 
+  IF v_po.created_by=auth.uid() THEN
+    RAISE EXCEPTION 'Maker-checker: purchase order creator cannot approve or reject the transaction'
+      USING ERRCODE='42501';
+  END IF;
+
   SELECT * INTO v_threshold
   FROM governance.doa_approval_thresholds t
   WHERE t.policy_version_id=v_request.policy_version_id
