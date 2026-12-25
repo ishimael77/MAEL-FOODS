@@ -31,3 +31,19 @@ html.motion-ready .scroll-reveal.is-visible{animation:mael-scroll-arrive .78s cu
   100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}
 }
 @media(prefers-reduced-motion:reduce){html.motion-ready .scroll-reveal{opacity:1;transform:none;animation:none!important}}
+
+
+/* WhatsApp button: gentle attention pulse */
+.whatsapp-toggle{position:relative;isolation:isolate;animation:mael-whatsapp-breathe 2.4s ease-in-out infinite}
+.whatsapp-toggle:before{content:"";position:absolute;inset:-5px;border:2px solid rgba(22,139,82,.48);border-radius:999px;z-index:-1;pointer-events:none;animation:mael-whatsapp-ripple 2.4s ease-out infinite}
+@keyframes mael-whatsapp-breathe{
+  0%,100%{transform:translateY(0) scale(1);box-shadow:0 8px 28px #071d1438}
+  50%{transform:translateY(-2px) scale(1.035);box-shadow:0 11px 32px #071d1448}
+}
+@keyframes mael-whatsapp-ripple{
+  0%{opacity:.7;transform:scale(.96)}
+  75%,100%{opacity:0;transform:scale(1.16)}
+}
+@media(prefers-reduced-motion:reduce){
+  .whatsapp-toggle,.whatsapp-toggle:before{animation:none!important}
+}
