@@ -51,7 +51,7 @@ Run in an isolated non-production database with disposable test users and test r
 | Same amount band is configured for step 1 and step 2 | Accepted |
 | A configured amount band begins at step 2 or skips a step | Policy activation rejected |
 | Required approver count exceeds active, correctly scoped role holders | Policy activation rejected |
-| Requester attempts to approve their own purchase order | Denied |
+| Requester or original purchase-order creator attempts to approve the purchase order | Denied |
 | Approver lacks the exact active role assigned to the current step | Denied |
 | Approver has the role in a different organisation scope | Denied |
 | Purchase order amount or currency differs from the submitted approval snapshot | Decision rejected |
