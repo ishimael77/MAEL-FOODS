@@ -168,7 +168,8 @@ BEGIN
     WHERE p.permission_code IN (
       'governance.policies.read',
       'governance.policies.manage',
-      'governance.policies.approve'
+      'governance.policies.approve',
+      'governance.approvals.read'
     )
   ) THEN
     RAISE EXCEPTION 'Governance policy read permission required' USING ERRCODE='42501';
