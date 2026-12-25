@@ -92,7 +92,7 @@ export default function DashboardModule({ supabase, permissions }: Props) {
         {data('logistics') && <Panel title="Logistics activity" subtitle="Dispatch status distribution"><StatusList items={dispatches} emptyText="No dispatch records have been recorded yet."/></Panel>}
         {data('governance') && <Panel title="Risk register" subtitle="Current risk status distribution"><StatusList items={risks} emptyText="No risks have been registered."/></Panel>}
       </div>
-      {Object.entries(sources).filter(([, source]) => source.error).map(([key, source]) => <p key={key} className="rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-700">{key}: {source.error}</p>)}
+      {Object.keys(sources).filter((key) => sources[key].error).map((key) => <p key={key} className="rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-700">{key}: {sources[key].error}</p>)}
       <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-5 text-stone-500"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600"/><p>Figures are read directly from authorised source modules. An empty register means no records were returned; it is not evidence that a workflow has passed end-to-end testing. *Available quantities may use different product units and must not be added as a single physical measure. Financial records are counted, not combined across currencies.</p></div>
     </>}
   </div>;
