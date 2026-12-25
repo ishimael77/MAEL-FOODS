@@ -93,7 +93,7 @@ BEGIN
    AND m.organisation_id=v_organisation_id
    AND m.membership_status='ACTIVE'
   WHERE t.policy_version_id=p_policy_version_id AND t.is_active
-  GROUP BY t.transaction_type,t.currency_code,t.step_number,t.required_approvals,r.role_code
+  GROUP BY t.transaction_type,t.currency_code,t.step_number,t.required_approvals,r.role_id,r.role_code
   HAVING count(DISTINCT ur.user_id) FILTER (
     WHERE p.user_id IS NOT NULL
       AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
@@ -198,6 +198,11 @@ BEGIN
     count(DISTINCT ur.user_id) FILTER (
       WHERE p.user_id IS NOT NULL
         AND (r.scope_type<>'ORGANISATION' OR m.user_id IS NOT NULL)
+        AND EXISTS (
+          SELECT 1 FROM identity.role_permissions rp
+          JOIN identity.permissions pm ON pm.permission_id=rp.permission_id AND pm.is_active
+          WHERE rp.role_id=r.role_id AND pm.permission_code='governance.approvals.decide'
+        )
     )::integer AS active_holders,
     EXISTS (
       SELECT 1
