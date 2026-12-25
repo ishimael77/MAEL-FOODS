@@ -7,7 +7,6 @@ type Row = Record<string, any>;
 type Props = { supabase: SupabaseClient; permissions: string[] };
 type Source = { data: Row | null; error: string; loading: boolean };
 const count = (items: unknown) => Array.isArray(items) ? items.length : 0;
-const number = (value: unknown) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 function Metric({ label, value, detail, icon: Icon }: { label: string; value: string | number; detail: string; icon: typeof Activity }) {
   return <article className="rounded-xl border border-stone-200 bg-white p-4">
@@ -69,6 +68,12 @@ export default function DashboardModule({ supabase, permissions }: Props) {
   const risks: Row[] = data('governance')?.risks || [];
   const receivables: Row[] = data('finance')?.receivables || [];
   const payables: Row[] = data('finance')?.payables || [];
+  const approvalRequests: Row[] = data('governance')?.approval_requests || [];
+  const outstandingReceivables = receivables.filter(row => Number(row.outstanding_amount || 0) > 0);
+  const outstandingPayables = payables.filter(row => Number(row.total_outstanding ?? row.undisputed_outstanding ?? 0) > 0);
+  const openRisks = risks.filter(row => row.risk_status !== 'CLOSED');
+  const pendingApprovals = approvalRequests.filter(row => row.request_status === 'PENDING');
+  const warehouseCount = new Set(stock.map(row => row.warehouse_name).filter(Boolean)).size;
   const hasSources = Object.keys(sources).length > 0;
 
   return <div className="space-y-6">
@@ -81,10 +86,12 @@ export default function DashboardModule({ supabase, permissions }: Props) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {data('sales') && <Metric label="Sales orders" value={count(salesOrders)} detail={count(quotations) + ' quotations recorded'} icon={ShoppingCart}/>}
         {data('procurement') && <Metric label="Purchase orders" value={count(purchaseOrders)} detail={count(requisitions) + ' requisitions recorded'} icon={ClipboardList}/>}
-        {data('inventory') && <Metric label="Stock lines" value={count(stock)} detail={number(stock.reduce((sum, row) => sum + Number(row.available_quantity || 0), 0)) + ' available units*'} icon={Boxes}/>}
-        {data('finance') && <Metric label="Open receivables" value={count(receivables)} detail={count(payables) + ' payable records'} icon={Wallet}/>}
+        {data('inventory') && <Metric label="Stock lines" value={count(stock)} detail={warehouseCount + ' warehouses represented'} icon={Boxes}/>}
+        {data('finance') && <Metric label="Outstanding customer invoices" value={count(outstandingReceivables)} detail={count(receivables) + ' total invoices in register'} icon={Wallet}/>}
+        {data('finance') && <Metric label="Outstanding supplier bills" value={count(outstandingPayables)} detail={count(payables) + ' total supplier bills in register'} icon={Wallet}/>}
         {data('logistics') && <Metric label="Dispatch records" value={count(dispatches)} detail="Dispatch register" icon={Truck}/>}
-        {data('governance') && <Metric label="Registered risks" value={count(risks)} detail={risks.filter(row => row.risk_status !== 'CLOSED').length + ' not marked closed'} icon={ShieldCheck}/>}
+        {data('governance') && <Metric label="Open risks" value={count(openRisks)} detail={count(risks) + ' total registered risks'} icon={ShieldCheck}/>}
+        {data('governance') && can('governance.approvals.read') && <Metric label="Pending approvals" value={count(pendingApprovals)} detail={count(approvalRequests) + ' total approval requests'} icon={ClipboardList}/>}
       </div>
       <div className="grid gap-4 xl:grid-cols-2">
         {data('sales') && <Panel title="Sales pipeline" subtitle="Order status distribution"><StatusList items={salesOrders} emptyText="No sales orders have been recorded yet."/></Panel>}
@@ -93,7 +100,7 @@ export default function DashboardModule({ supabase, permissions }: Props) {
         {data('governance') && <Panel title="Risk register" subtitle="Current risk status distribution"><StatusList items={risks} emptyText="No risks have been registered."/></Panel>}
       </div>
       {Object.keys(sources).filter((key) => sources[key].error).map((key) => <p key={key} className="rounded-lg border border-red-100 bg-red-50 p-3 text-xs text-red-700">{key}: {sources[key].error}</p>)}
-      <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-5 text-stone-500"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600"/><p>Figures are read directly from authorised source modules. An empty register means no records were returned; it is not evidence that a workflow has passed end-to-end testing. *Available quantities may use different product units and must not be added as a single physical measure. Financial records are counted, not combined across currencies.</p></div>
+      <div className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50 p-4 text-xs leading-5 text-stone-500"><AlertTriangle size={16} className="mt-0.5 shrink-0 text-amber-600"/><p>Figures are read directly from authorised source modules. An empty register means no records were returned; it is not evidence that a workflow has passed end-to-end testing. Stock is counted by product/warehouse line; quantities in different measurement units are never combined. Financial records are counted, not combined across currencies.</p></div>
     </>}
   </div>;
 }
