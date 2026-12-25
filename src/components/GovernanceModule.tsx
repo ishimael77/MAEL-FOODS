@@ -7,7 +7,7 @@ type Props={supabase:SupabaseClient;permissions:string[];userId:string};
 const field='mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm';const label='block text-xs font-semibold text-stone-600';
 function band(n:number){return n<=4?'LOW':n<=9?'MODERATE':n<=16?'HIGH':'CRITICAL'}
 export default function GovernanceModule({supabase,permissions,userId}:Props){
- const [data,setData]=useState<Data>({policies:[],thresholds:[],approval_requests:[],risks:[],roles:[],role_readiness:[],policy_events:[],approval_events:[]}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[tab,setTab]=useState('policies');
+ const [data,setData]=useState<Data>({policies:[],thresholds:[],approval_requests:[],risks:[],roles:[],role_readiness:[],policy_events:[],approval_events:[]}),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[readinessError,setReadinessError]=useState(''),[notice,setNotice]=useState(''),[tab,setTab]=useState('policies');
  const [policyCode,setPolicyCode]=useState('PROCUREMENT_DOA'),[policyTitle,setPolicyTitle]=useState('Procurement Delegation of Authority'),[policyDescription,setPolicyDescription]=useState(''),[effective,setEffective]=useState('');
  const [selectedPolicy,setSelectedPolicy]=useState(''),[txType,setTxType]=useState('PURCHASE_ORDER'),[currency,setCurrency]=useState('TZS'),[minAmount,setMinAmount]=useState('0'),[maxAmount,setMaxAmount]=useState(''),[step,setStep]=useState('1'),[approverRole,setApproverRole]=useState('FINANCE_MANAGER'),[required,setRequired]=useState('1');
  const [decisionReason,setDecisionReason]=useState(''),[resolution,setResolution]=useState('');
