@@ -395,7 +395,7 @@ The following updates supersede earlier notes above where they describe missing 
 - Reversals can only be initiated for posted journals. They create a separate reversal draft; the original posted journal is not edited. The Finance Manager role receives only the permission to initiate a reversal request; approval and posting remain separate duties.
 - The public RPCs deny anonymous execution and derive the actor from `auth.uid()`. Journal IDs are checked against the MAEL-HQ ledger before any lifecycle action.
 - SQL migration and privilege/role-mapping assertions passed inside a transaction and were rolled back. No journal was created, approved, posted or reversed.
-- GitHub Actions run `51968817912` (run #632) was triggered for the journal lifecycle UI and must pass before this change is release-ready.
+- GitHub Actions run `51968817912` (run #632) completed successfully: dependency audit, role-based module access tests, TypeScript validation and Vite production build all passed.
 
 ### Remaining Finance gaps
 
