@@ -233,3 +233,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Added a permission-gated CSV export for the currently selected Finance report/register, including trial balance, receivables, payables, AP ageing, journals, bank reconciliation and supplier payments.
 - Export is generated client-side from the rows already returned to the authorised Finance user. It does not broaden server data access.
 - Scheduled report delivery, report definitions/KPI completeness and cross-department dashboards remain outstanding.
+
+
+## System Settings — controlled tax configuration
+
+- Added `20261226250000_system_tax_configuration_workflow.sql` and `20261226251000_tax_configuration_value_guard.sql`.
+- Adds a tax configuration proposal register for new tax codes/rates and new rates on existing codes. Proposal requires an active country, valid rate basis/value, effective dates, legal reference and internal approval reference.
+- Added separate propose, approve/reject and apply permissions. Requesters cannot approve or apply their own proposal; approvers cannot apply the same request. Tax codes/rates are inserted into active reference tables only after independent approval and a separate apply action.
+- Added `20261226252000_tax_configuration_access_and_overlap_guard.sql`: read access is permission-scoped and application rejects overlapping active effective periods for the same tax code.
+- Added Settings UI for proposals, independent approval/rejection and application. No tax rate, law reference or approval reference has been invented.
+- No tax code or rate has been created. The feature is Stage 2 only; SQL migration execution, role mapping and legal/finance review remain outstanding. The system continues to block quotation issuance while no approved tax codes/rates are configured.
