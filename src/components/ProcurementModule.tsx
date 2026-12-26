@@ -77,7 +77,7 @@ export default function ProcurementModule({supabase,permissions}:Props) {
   setBusy(true);setError('');setNotice('');const r=await supabase.rpc('submit_supplier_bill_for_approval',{p_supplier_bill_id:id});
   if(r.error)setError(r.error.message);else setNotice('Supplier bill submitted into the active Board-approved Procurement DoA workflow.');await loadBills();setBusy(false);
  }
- async function decideBill(bill:Row,decision:'APPROVE'|'REJECT'){setBusy(true);setError('');setNotice('');const r=await supabase.rpc('decide_supplier_bill_approval',{p_approval_request_id:bill.approval_request_id,p_decision:decision,p_reason:(billDecisionNotes[bill.supplier_bill_id]||'').trim()});if(r.error)setError(r.error.message);else setNotice(decision==='APPROVE'?'Supplier bill DoA approval step recorded.':'Supplier bill rejected and returned to draft.');await loadBills();setBusy(false)}
+ async function decideBill(bill:Row,decision:'APPROVE'|'REJECT'){setBusy(true);setError('');setNotice('');const r=await supabase.rpc('decide_supplier_bill_approval',{p_approval_request_id:bill.approval_request_id,p_decision:decision,p_reason:(billDecisionNotes[bill.supplier_bill_id]||'').trim()});if(r.error)setError(r.error.message);else setNotice(decision==='APPROVE'?'Supplier bill DoA approval step recorded.':'Supplier bill rejected and voided. Create a corrected draft if required.');await loadBills();setBusy(false)}
  async function placeBillHold(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!holdTarget)return;setBusy(true);setError('');
   const r=await supabase.rpc('place_supplier_bill_hold',{p_supplier_bill_id:holdTarget.supplier_bill_id,p_hold_amount:Number(holdAmount),p_reason:holdReason.trim()});
