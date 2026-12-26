@@ -142,3 +142,11 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - GitHub Actions run `51948990267` then completed successfully: dependency audit passed with zero reported vulnerabilities, role-based module access tests passed (5/5), TypeScript validation passed, and the Vite production build passed.
 - This successful CI result predates the subsequent supplier-bill and receipt-status code additions. Those newer changes still require a fresh CI run before they can be considered build-verified.
 - Vercel deployments remain rate-limited on the free account; this does not change the separate GitHub Actions result.
+
+
+## Supplier bill quantity hardening
+
+- Added `20261226191000_procurement_bill_line_accepted_qty_guard.sql`.
+- Before submission, the server now verifies cumulative billed quantity separately for each goods-receipt line against the accepted quantity on that exact line, in addition to the existing underlying PO-line cumulative quantity and PO price checks.
+- This prevents shifting accepted quantities between different receipt lots/lines under the same PO.
+- The submitter may prepare and submit their own draft; the actual bill approver must still be a different person under the existing maker-checker rule. No extra creator/submitter restriction has been added.
