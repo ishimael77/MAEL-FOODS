@@ -1,32 +1,49 @@
-## Current release checkpoint — 26 December 2026 (latest engineering update)
+## Current release checkpoint — 26 December 2026
 
-- Current engineering branch: `stage2/governance-doa-controls`.
-- Latest change adds `20261226100000_people_workspace_organisation_scope_hardening.sql`.
-- The new migration scopes People workspace reads and HR/role administration to MAEL-HQ; ties offboarding to organisation membership; and prevents ordinary employee editing from bypassing controlled suspension/termination.
-- The migration is prepared but has **not** been applied or validated against an isolated PostgreSQL database.
-- The latest earlier code checkpoint `ac8eb12c60effa594638fe5c5af27531439e6ae1` passed GitHub Actions (dependency audit threshold, role-based module tests, TypeScript validation and Vite production build). The latest HR migration and docs changes were committed after that run; their new CI run must complete before they can be described as passing.
-- Stage 2 Vercel preview from the prior checkpoint is READY; a new preview is required for the HR hardening commit.
-- Stage 1 PRs #4 and #5 and Stage 2 PR #6 remain open drafts; no merge or production deployment has occurred.
-- No production migration, role change, Board policy, approval threshold or business record was created.
+- Engineering branch: `stage2/governance-doa-controls`.
+- Latest reviewed branch commit: `563096d1c4017b9a5da97a2ceb144931e668ba9c`.
+- Latest Vercel Stage 2 preview is READY: https://mael-foods-ataaarklj-ishimaelandrew-2329s-projects.vercel.app (preview only).
+- GitHub Actions push and pull-request validation passed on the latest commit: dependency audit threshold, role-based module tests, TypeScript validation and Vite production build.
+- Stage 1 PRs #4 and #5 and Stage 2 PR #6 remain open drafts. PR #6 has been updated with the latest governance and HR security work. No PR is merged.
+- No production migration, production deployment, staff-role change, Board policy, approval threshold or business record has been created.
 
-### Organisation and employee scope review
+### Engineering changes in Stage 2
 
-- Read-only inspection confirmed that the earlier People workspace function queried profiles without filtering to MAEL-HQ membership. The new migration adds membership scoping and preserves employee-record history for the HR archive.
-- Read-only inspection confirmed HR Manager has create/read/update employee permissions but did not have the suspend permission required by the existing offboarding workflow. The new migration adds this permission only to the HR Manager role and keeps role assignment separate.
-- The current role catalogue does not contain a distinct `DEPARTMENT_MANAGER` role. Department-head fields alone do not provide safe department-scoped RBAC. Department-level record access remains withheld pending a separate backend implementation and authenticated tests.
-- Offboarding now intends to suspend or revoke the MAEL-HQ membership together with staff access, profile status, sessions, role assignments and audit history. This behaviour requires isolated-database tests before release.
+- DoA threshold storage supports multiple distinct, non-overlapping amount bands at the same approval step using a NULLS NOT DISTINCT unique index. Repeated bands across sequential steps remain supported.
+- HR People workspace reads are scoped to active MAEL-HQ memberships, while employee history remains available to authorised HR users for the termination archive.
+- Employee, department, position and role administration checks MAEL-HQ organisation scope.
+- Ordinary employee editing cannot set SUSPENDED or EXITED; those states must use controlled offboarding.
+- Offboarding updates employee status, profile, staff access, organisation membership, role assignments, sessions and employee-event audit history.
+- HR Manager receives the narrowly required employee-suspension permission for controlled offboarding; role assignment remains restricted to Platform Administrator.
+- Acceptance tests for DoA, HR, identity and organisation scope are documented.
 
-### Latest live production data (read-only)
+### Verification limits
+
+- GitHub Actions validates dependencies, role-based frontend tests, TypeScript and the Vite build. It does **not** execute the new SQL migrations.
+- The latest SQL migrations have not been applied to a non-production PostgreSQL database and have not passed authenticated integration tests.
+- The current role catalogue has no distinct `DEPARTMENT_MANAGER` role. Department-head data is not a substitute for backend department-scoped RBAC; department-level record access remains withheld.
+- A READY Vercel preview confirms frontend build/deployment, not database/runtime correctness.
+
+### Live production checkpoint (read-only)
 
 - MAEL-HQ organisation: one record, status PENDING.
 - Active memberships: 3; active profiles: 2; active role assignments: 1.
 - Employee records: 2 EXITED and 1 ONBOARDING.
 - Active DoA policies: 0; active DoA thresholds: 0; pending approvals: 0.
 - Product catalogue entries: 0; customer organisations: 0; supplier organisations: 0.
+- Stage 1 and Stage 2 migrations remain unapplied in production.
+
+### Security review (read-only)
+
+- Supabase flags 76 authenticated-callable SECURITY DEFINER functions. A catalog inventory found 78 public SECURITY DEFINER functions, zero executable by anon, no missing search_path setting, 74 with explicit permission-check markers, 75 with auth.uid() markers, two self-service profile functions without permission-code checks, and one scheduled monitor function not executable by authenticated or anon. These are source-pattern findings, not a substitute for full semantic review of every function.
+- Leaked-password protection remains disabled and should be enabled before production launch.
+- Supabase reports 195 RLS-enabled tables without policies. A separate direct-grant check found the six tables with direct anon/authenticated table privileges were in the Supabase-managed `storage` schema. Do not blanket-revoke platform-managed grants.
+- Performance advisories report 445 unindexed foreign keys and 105 unused indexes. Review by workload before making changes; do not blindly add or drop indexes.
 
 ### Release decision
 
-The source checks passed for the previous code checkpoint, but the latest HR migration has not yet been validated. MAEL FOODS remains **not production-ready**. Do not merge or deploy until the complete migration chain is validated in an isolated database, authenticated role-by-role acceptance tests pass, security issues are remediated, and Board/business setup decisions are complete.
+MAEL FOODS is at a verified frontend release-candidate stage, **not production-ready**. Remaining blockers are isolated-database migration validation, authenticated role-by-role integration tests, department-scoped RBAC design, leaked-password protection, full function review, Board approval of DoA limits and reserved matters, and real customer/supplier/product/pricing/tax/warehouse setup. Keep the existing production application intact.
+
 
 ---
 
