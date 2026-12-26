@@ -92,6 +92,11 @@ begin
    'finding_count',(select count(*) from governance.internal_audit_findings f where f.internal_audit_engagement_id=e.internal_audit_engagement_id)
   ) order by e.planned_start_date desc) from governance.internal_audit_engagements e),'[]'::jsonb),
   'action_owners',coalesce((select jsonb_agg(jsonb_build_object('user_id',p.user_id,'display_name',coalesce(nullif(p.display_name,''),'Team member')) order by p.display_name) from identity.profiles p where p.profile_status='ACTIVE'),'[]'::jsonb),
+  'events',coalesce((select jsonb_agg(jsonb_build_object(
+   'internal_audit_action_event_id',ev.internal_audit_action_event_id,'internal_audit_engagement_id',ev.internal_audit_engagement_id,
+   'internal_audit_finding_id',ev.internal_audit_finding_id,'event_type',ev.event_type,'event_data',ev.event_data,
+   'actor_id',ev.actor_id,'occurred_at',ev.occurred_at
+  ) order by ev.occurred_at desc) from governance.internal_audit_action_events ev),'[]'::jsonb),
   'findings',coalesce((select jsonb_agg(jsonb_build_object(
    'internal_audit_finding_id',f.internal_audit_finding_id,'internal_audit_engagement_id',f.internal_audit_engagement_id,
    'engagement_number',e.engagement_number,'engagement_title',e.engagement_title,
