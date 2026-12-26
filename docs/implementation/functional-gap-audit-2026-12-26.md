@@ -195,3 +195,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Delivery confirmation requires the delivery-confirm permission and records accepted, rejected and disputed quantities separately, with rejection/dispute reasons and a proof reference. The server enforces the remaining dispatched quantity and supports partial deliveries.
 - Added Logistics UI for creating dispatches, posting ready dispatches, and confirming delivery.
 - No dispatch or delivery was created during development. SQL migration execution on an isolated database, role mapping and browser E2E remain outstanding.
+
+
+## Logistics dispatch concurrency guard
+
+- Added `20261226231000_logistics_dispatch_duplicate_reservation_guard.sql`.
+- The dispatch creation RPC locks the source reservation and refuses to create another READY dispatch against any allocation already referenced by an unposted READY dispatch. This prevents competing dispatch drafts from claiming the same reserved quantity; the existing posting engine remains the final stock-consumption authority.
