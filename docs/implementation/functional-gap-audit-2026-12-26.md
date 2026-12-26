@@ -324,3 +324,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Adds a permission-scoped customer statement query with date range and currency filters, opening balance, issued invoices, received payments, issued credit notes, period debits/credits and running closing balance.
 - Added a Customer Statements tab in Sales for authorised users. The statement includes receipts as customer account credits even when not fully allocated to an invoice, so unapplied receipts remain visible on the account.
 - No statement was generated from production customer data during development; the current customer master data is empty. The SQL migration remains Stage 2 only and requires database validation.
+
+
+## Customer statement UI CI result
+
+- GitHub Actions run `51955251723` for commit `004fd3a8f0342cc0879333f055b231e98a47e0b3` passed dependency audit, role access tests, TypeScript validation and Vite production build.
+- The statement SQL migration is not executed by frontend CI and still requires isolated database validation.
