@@ -1,20 +1,5 @@
 begin;
 
--- Users assigned to DoA approval roles must be able to read the supplier bill
--- register they are expected to approve. This changes role templates only;
--- it does not assign any roles to employees.
-insert into identity.role_permissions(role_id,permission_id)
-select approver.role_id,bill_read.permission_id
-from identity.roles approver
-join identity.role_permissions decision_grant on decision_grant.role_id=approver.role_id
-join identity.permissions decision_permission on decision_permission.permission_id=decision_grant.permission_id
-cross join identity.permissions bill_read
-where decision_permission.permission_code='governance.approvals.decide'
-  and decision_permission.is_active
-  and bill_read.permission_code='procurement.supplier_bills.read'
-  and bill_read.is_active
-on conflict do nothing;
-
 -- Supplier bills follow the active Board-approved Procurement DoA.
 -- No monetary thresholds or role assignments are seeded by this migration.
 create or replace function public.submit_supplier_bill_for_approval(p_supplier_bill_id uuid)
