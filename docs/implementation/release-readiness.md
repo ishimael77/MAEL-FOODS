@@ -1,4 +1,35 @@
-# MAEL FOODS EMS release readiness
+## Current release checkpoint — 26 December 2026 (latest engineering update)
+
+- Current engineering branch: `stage2/governance-doa-controls`.
+- Latest change adds `20261226100000_people_workspace_organisation_scope_hardening.sql`.
+- The new migration scopes People workspace reads and HR/role administration to MAEL-HQ; ties offboarding to organisation membership; and prevents ordinary employee editing from bypassing controlled suspension/termination.
+- The migration is prepared but has **not** been applied or validated against an isolated PostgreSQL database.
+- The latest earlier code checkpoint `ac8eb12c60effa594638fe5c5af27531439e6ae1` passed GitHub Actions (dependency audit threshold, role-based module tests, TypeScript validation and Vite production build). The latest HR migration and docs changes were committed after that run; their new CI run must complete before they can be described as passing.
+- Stage 2 Vercel preview from the prior checkpoint is READY; a new preview is required for the HR hardening commit.
+- Stage 1 PRs #4 and #5 and Stage 2 PR #6 remain open drafts; no merge or production deployment has occurred.
+- No production migration, role change, Board policy, approval threshold or business record was created.
+
+### Organisation and employee scope review
+
+- Read-only inspection confirmed that the earlier People workspace function queried profiles without filtering to MAEL-HQ membership. The new migration adds membership scoping and preserves employee-record history for the HR archive.
+- Read-only inspection confirmed HR Manager has create/read/update employee permissions but did not have the suspend permission required by the existing offboarding workflow. The new migration adds this permission only to the HR Manager role and keeps role assignment separate.
+- The current role catalogue does not contain a distinct `DEPARTMENT_MANAGER` role. Department-head fields alone do not provide safe department-scoped RBAC. Department-level record access remains withheld pending a separate backend implementation and authenticated tests.
+- Offboarding now intends to suspend or revoke the MAEL-HQ membership together with staff access, profile status, sessions, role assignments and audit history. This behaviour requires isolated-database tests before release.
+
+### Latest live production data (read-only)
+
+- MAEL-HQ organisation: one record, status PENDING.
+- Active memberships: 3; active profiles: 2; active role assignments: 1.
+- Employee records: 2 EXITED and 1 ONBOARDING.
+- Active DoA policies: 0; active DoA thresholds: 0; pending approvals: 0.
+- Product catalogue entries: 0; customer organisations: 0; supplier organisations: 0.
+
+### Release decision
+
+The source checks passed for the previous code checkpoint, but the latest HR migration has not yet been validated. MAEL FOODS remains **not production-ready**. Do not merge or deploy until the complete migration chain is validated in an isolated database, authenticated role-by-role acceptance tests pass, security issues are remediated, and Board/business setup decisions are complete.
+
+---
+
 
 ## Current release checkpoint — 26 December 2026
 
