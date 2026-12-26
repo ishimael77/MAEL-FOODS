@@ -300,3 +300,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - No production records were created or changed by this UI work. No migration was applied. Role mappings and end-to-end testing with separate inspector, reviewer, recommender, authoriser and inventory poster accounts remain outstanding.
 - The supplier-bill UI currently calls `list_supplier_bills_workspace`, `list_supplier_bill_candidates`, `create_supplier_bill_draft`, and public `submit_supplier_bill` RPCs. These names were not found in the production public function catalogue during this review; the underlying schema functions for submit/approve/hold exist only in the `procurement` schema. Treat supplier-bill creation/submission/approval as an API integration gap, not as verified functionality. A public authenticated wrapper and complete workspace/candidate/draft APIs must be validated before relying on the bill UI.
 - GitHub Actions validation for commit `b36ff96ba0016122efcb624beb1ff63edd84e3e` was still in progress at the time of this audit update; TypeScript/build outcome is not yet known.
+
+
+## Inventory — stock adjustment approval and posting
+
+- Added `20261226290000_inventory_adjustment_approval_posting.sql` and `20261226291000_inventory_adjustment_read_and_locations.sql`.
+- Stock adjustments now have a separate approval action and a separate posting action. Requesters cannot approve their own adjustment; posting must be performed by a third user distinct from both requester and approver.
+- Posting creates an APPROVED inventory movement and delegates stock mutation to the existing inventory movement posting engine. Increases enter quarantine and require quality clearance; decreases cannot consume reserved, quarantined or unavailable lot quantity.
+- Posting requires a specific inventory lot and an active storage location in the same warehouse. Requests without a lot cannot be posted until the adjustment is corrected through an authorised workflow.
+- Added Inventory UI actions for approval/rejection and posting, including storage-location selection.
+- No adjustment was approved or posted during development. SQL migration validation, role assignment and end-to-end testing remain outstanding.
