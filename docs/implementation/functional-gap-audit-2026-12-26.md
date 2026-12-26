@@ -402,3 +402,14 @@ The following updates supersede earlier notes above where they describe missing 
 - The new UI manages existing subledger-generated journal drafts and their lifecycle. A manual journal line-entry form and full chart-of-accounts/fiscal-period administration are still outstanding.
 - Bank statement import, matching, exception resolution and reconciliation approval UI remain outstanding. The existing database controls are present, but the frontend is still a read register.
 - These workflows require isolated end-to-end tests with distinct preparer, approver and poster accounts. Do not apply the migration or post live journals during development.
+
+## Finance implementation — manual journal preparation
+
+- Added migration `20261226310000_finance_manual_journal_entry_rpc.sql` with authenticated MAEL-HQ-scoped reference-data and manual journal draft RPCs.
+- Manual journal creation derives the actor from `auth.uid()`, requires `finance.journals.create`, selects the active MAEL-HQ ledger and an open fiscal period, and validates active posting accounts, currencies, positive exchange rates, functional-currency conversion, line count and balanced functional-currency totals.
+- Journal header, lines and an audit event are created atomically as a `DRAFT`. The existing independent submit, approve and post workflow remains unchanged; the form cannot post directly.
+- Added the Finance **New manual journal** form with account/currency lookup, dynamic debit/credit lines, exchange-rate capture and server-side validation.
+- The migration passed a rollback-only execution against the existing production schema. Additional privilege assertions passed: anonymous execution is denied and authenticated execution is granted. No journal was created and no production schema change was retained.
+- GitHub Actions run for commit `d11cb0a46bd35bb717e856f0a3540a3a4f865ce1` passed the dependency audit, role-based module tests, TypeScript validation and Vite production build.
+- This remains on the Stage 2 branch. It has not been applied to production or deployed to `ems.maelfoods.com`.
+- Bank statement import, transaction matching, exception resolution and reconciliation approval still need their frontend/API integration. The existing database tables and service-only reconciliation engine are not yet exposed as safe employee workflows.
