@@ -10,7 +10,7 @@ export default function FinanceModule({supabase,permissions}:Props){
  const [data,setData]=useState<Data>({trial_balance:[],receivables:[],payables:[],ap_ageing:[],journals:[],bank_accounts:[],reconciliations:[]});
  const [payments,setPayments]=useState<Row[]>([]),[paymentRefs,setPaymentRefs]=useState<{suppliers:Row[];currencies:Row[]}>({suppliers:[],currencies:[]});
  const [paymentOpen,setPaymentOpen]=useState(false),[payKey,setPayKey]=useState(()=>crypto.randomUUID()),[paySupplier,setPaySupplier]=useState(''),[payCurrency,setPayCurrency]=useState('TZS'),[payAmount,setPayAmount]=useState(''),[payMethod,setPayMethod]=useState(''),[payReference,setPayReference]=useState(''),[payDate,setPayDate]=useState(new Date().toISOString().slice(0,10)),[payNotes,setPayNotes]=useState('');
- const [paymentDecisionNotes,setPaymentDecisionNotes]=useState<Record<string,string>>({}),[allocationTarget,setAllocationTarget]=useState<Row|null>(null),[allocationBills,setAllocationBills]=useState<Row[]>([]),[allocationBillId,setAllocationBillId]=useState(''),[allocationAmount,setAllocationAmount]=useState('');
+ const [paymentDecisionNotes,setPaymentDecisionNotes]=useState<Record<string,string>>({}),[allocationTarget,setAllocationTarget]=useState<Row|null>(null),[allocationBills,setAllocationBills]=useState<Row[]>([]),[allocationBillId,setAllocationBillId]=useState(''),[allocationAmount,setAllocationAmount]=useState(''),[allocationKey,setAllocationKey]=useState(()=>crypto.randomUUID());
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[search,setSearch]=useState(''),[tab,setTab]=useState('trial');
  const canReports=permissions.includes('finance.reports.read'),canJournals=permissions.includes('finance.journals.read'),canBank=permissions.includes('finance.reconciliation.read');
  const canPaymentRead=permissions.includes('finance.supplier_payments.read'),canPaymentRecord=permissions.includes('finance.supplier_payments.record'),canPaymentSubmit=permissions.includes('finance.supplier_payments.submit'),canPaymentExecute=permissions.includes('finance.supplier_payments.execute'),canPaymentAllocate=permissions.includes('finance.supplier_payments.allocate'),canApprovalDecide=permissions.includes('governance.approvals.decide');
@@ -45,12 +45,12 @@ export default function FinanceModule({supabase,permissions}:Props){
  async function openAllocation(p:Row){
   setError('');const r=await supabase.rpc('list_supplier_payment_allocation_bills',{p_supplier_payment_id:p.supplier_payment_id});
   if(r.error){setError(r.error.message);return}
-  setAllocationTarget(p);setAllocationBills(r.data||[]);setAllocationBillId('');setAllocationAmount('');
+  setAllocationTarget(p);setAllocationBills(r.data||[]);setAllocationBillId('');setAllocationAmount('');setAllocationKey(crypto.randomUUID());
  }
  async function allocatePayment(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!allocationTarget)return;setBusy(true);setError('');setNotice('');
-  const r=await supabase.rpc('allocate_supplier_payment',{p_supplier_payment_id:allocationTarget.supplier_payment_id,p_supplier_bill_id:allocationBillId,p_amount:Number(allocationAmount)});
-  if(r.error)setError(r.error.message);else{setNotice('Paid supplier payment allocated to the approved bill.');setAllocationTarget(null);await load()}
+  const r=await supabase.rpc('allocate_supplier_payment',{p_idempotency_key:allocationKey,p_supplier_payment_id:allocationTarget.supplier_payment_id,p_supplier_bill_id:allocationBillId,p_amount:Number(allocationAmount)});
+  if(r.error)setError(r.error.message);else{setNotice('Paid supplier payment allocated to the approved bill.');setAllocationTarget(null);setAllocationKey(crypto.randomUUID());await load()}
   setBusy(false);
  }
  const filter=(rows:Row[],keys:string[])=>rows.filter(x=>keys.map(k=>x[k]??'').join(' ').toLowerCase().includes(search.toLowerCase()));
