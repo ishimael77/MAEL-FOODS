@@ -316,3 +316,11 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51954974687` for commit `2d53bd734345a22f787b4cb38a2eba9936f0c409` passed dependency audit, role access tests, TypeScript validation and Vite production build.
 - The subsequent documentation-only commit does not change application code. The new SQL migrations are not exercised by frontend CI.
+
+
+## Sales — customer account statements
+
+- Added `20261226295000_sales_customer_statement_rpc.sql`.
+- Adds a permission-scoped customer statement query with date range and currency filters, opening balance, issued invoices, received payments, issued credit notes, period debits/credits and running closing balance.
+- Added a Customer Statements tab in Sales for authorised users. The statement includes receipts as customer account credits even when not fully allocated to an invoice, so unapplied receipts remain visible on the account.
+- No statement was generated from production customer data during development; the current customer master data is empty. The SQL migration remains Stage 2 only and requires database validation.
