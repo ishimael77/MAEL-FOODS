@@ -118,7 +118,18 @@ begin
    'planned_start_date',e.planned_start_date,'planned_end_date',e.planned_end_date,'engagement_status',e.engagement_status,
    'finding_count',(select count(*) from governance.internal_audit_findings f where f.internal_audit_engagement_id=e.internal_audit_engagement_id)
   ) order by e.planned_start_date desc) from governance.internal_audit_engagements e where v_full or exists(select 1 from governance.internal_audit_findings f where f.internal_audit_engagement_id=e.internal_audit_engagement_id and f.action_owner_id=auth.uid())),'[]'::jsonb),
-  'action_owners',coalesce((select jsonb_agg(jsonb_build_object('user_id',p.user_id,'display_name',coalesce(nullif(p.display_name,''),'Team member')) order by p.display_name) from identity.profiles p where v_full and p.profile_status='ACTIVE'),'[]'::jsonb),
+  'action_owners',coalesce((select jsonb_agg(jsonb_build_object('user_id',p.user_id,'display_name',coalesce(nullif(p.display_name,''),'Team member')) order by p.display_name) from identity.profiles p
+   where v_full and p.profile_status='ACTIVE'
+    and exists(select 1 from identity.user_roles ur
+     join identity.roles r on r.role_id=ur.role_id and r.is_active
+     join identity.role_permissions rp on rp.role_id=r.role_id
+     join identity.permissions pm on pm.permission_id=rp.permission_id and pm.is_active
+     where ur.user_id=p.user_id and pm.permission_code='audit.findings.respond'
+      and ur.revoked_at is null and ur.effective_from<=now() and (ur.effective_to is null or ur.effective_to>now())
+      and ((r.scope_type='SYSTEM' and ur.organisation_id is null)
+       or (r.scope_type='ORGANISATION' and ur.organisation_id is not null
+        and exists(select 1 from org.organisation_memberships m where m.user_id=ur.user_id and m.organisation_id=ur.organisation_id and m.membership_status='ACTIVE'))))
+  ),'[]'::jsonb),
   'events',coalesce((select jsonb_agg(jsonb_build_object(
    'internal_audit_action_event_id',ev.internal_audit_action_event_id,'internal_audit_engagement_id',ev.internal_audit_engagement_id,
    'internal_audit_finding_id',ev.internal_audit_finding_id,'event_type',ev.event_type,'event_data',ev.event_data,
@@ -195,8 +206,18 @@ begin
  if not public.has_permission('audit.records.perform',null) then raise exception 'Internal audit execution permission required' using errcode='42501'; end if;
  select * into v_e from governance.internal_audit_engagements where internal_audit_engagement_id=p_engagement_id for update;
  if not found or v_e.lead_auditor_id<>v_user or v_e.engagement_status not in ('FIELDWORK','REPORTING') then raise exception 'Finding must be raised by the assigned auditor during fieldwork or reporting'; end if;
- if p_action_owner_id is null or p_action_owner_id=v_user or not exists(select 1 from identity.profiles where user_id=p_action_owner_id and profile_status='ACTIVE') then
-  raise exception 'An active management action owner different from the auditor is required';
+ if p_action_owner_id is null or p_action_owner_id=v_user
+  or not exists(select 1 from identity.profiles where user_id=p_action_owner_id and profile_status='ACTIVE')
+  or not exists(select 1 from identity.user_roles ur
+   join identity.roles r on r.role_id=ur.role_id and r.is_active
+   join identity.role_permissions rp on rp.role_id=r.role_id
+   join identity.permissions pm on pm.permission_id=rp.permission_id and pm.is_active
+   where ur.user_id=p_action_owner_id and pm.permission_code='audit.findings.respond'
+    and ur.revoked_at is null and ur.effective_from<=now() and (ur.effective_to is null or ur.effective_to>now())
+    and ((r.scope_type='SYSTEM' and ur.organisation_id is null)
+     or (r.scope_type='ORGANISATION' and ur.organisation_id is not null
+      and exists(select 1 from org.organisation_memberships m where m.user_id=ur.user_id and m.organisation_id=ur.organisation_id and m.membership_status='ACTIVE')))) then
+  raise exception 'An active, authorised management action owner different from the auditor is required';
  end if;
  if nullif(btrim(p_finding_number),'') is null or nullif(btrim(p_finding_title),'') is null
   or nullif(btrim(p_criteria),'') is null or nullif(btrim(p_condition_found),'') is null
