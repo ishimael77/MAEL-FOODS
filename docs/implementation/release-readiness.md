@@ -1,3 +1,11 @@
+## Functional audit and exited-membership reconciliation — 26 December 2026
+
+- A functional gap audit is recorded in [functional-gap-audit-2026-12-26.md](functional-gap-audit-2026-12-26.md). The Finance and Logistics workspaces are currently read-only; Settings is read-only; Sales, Procurement and Inventory each have only a subset of their full transaction lifecycles in the frontend.
+- Authenticated transaction tests passed for the nine core workspace read RPCs: Sales, Procurement, Inventory, Finance, Logistics, Governance, Organisations, Catalogue and Settings. All checks were wrapped in a transaction and rolled back.
+- Production audit found two EXITED employees still had ACTIVE MAEL-HQ memberships, despite deactivated profiles and revoked roles. Migration `20261226102000_reconcile_exited_employee_memberships` reconciled those memberships to REVOKED using the actor already recorded in their termination events. Verification: EXITED 2 / active memberships 0 / revoked memberships 2; ONBOARDING 1 / active memberships 1.
+- The latest functional audit confirms the live EMS domain still points to `foundation/mael-ems-rebuild`; the newer Stage 2 code remains preview-only.
+- Supabase Auth logs show Google OAuth callback 422 errors with `Signups not allowed for this instance` on 25 December, alongside successful Google sign-ins for the existing administrator. Invite-first employee sign-in needs an end-to-end test. No staff invitation audit event was present in the last 24 hours of available logs, so invitation email delivery is not yet certified.
+
 # Current engineering checkpoint — 26 December 2026 (authoritative)
 
 This checkpoint supersedes earlier snapshots below.
