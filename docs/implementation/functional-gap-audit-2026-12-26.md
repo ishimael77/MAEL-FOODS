@@ -341,3 +341,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Added the independent bill approval action to the Procurement UI. The UI now calls the new public API names consistently.
 - Production schema inspection found the underlying submit/approve/hold/release routines but no matching public wrappers or public candidate/workspace/draft functions. The new SQL migration remains Stage 2 only: it has NOT been applied to production and has not been executed against an isolated database. SQL runtime validation, authenticated role-by-role integration tests, and permission-to-role assignment remain outstanding.
 - CI initially caught an unrelated existing Sales TypeScript error (`canStatementRead` was referenced without a declaration). The unsupported Customer Statements tab was hidden until its permission and API exist. GitHub Actions run `51955344061` for commit `36d971ae970901b071bde9c8c126d5fb6d848d82` passed dependency audit, role-based module tests, TypeScript validation and Vite production build. The subsequent SQL-only draft-total adjustment is commit `9e48206ee8e511f242657eccbf9c792ceb9f6d35`; its CI run was queued at the time of this note.
+
+
+## Procurement — supplier bill and goods-receipt RPC completion
+
+- Added `20261226300000_procurement_supplier_bill_workflow.sql`.
+- Exposes the existing receiving workspace through a supplier receipt candidate RPC, adds supplier bill candidate lookup based only on accepted/applied quality dispositions, and adds supplier bill draft creation against actual goods receipt lines.
+- Bill creation locks receipt lines, prevents overbilling accepted quantities, enforces supplier invoice uniqueness, and rejects unit-price variance from the approved purchase order price until a separate variance workflow exists.
+- Adds permission-scoped supplier bill register, submit and independent approval wrappers, and hold/release wrappers. Bill balance calculations include payments, supplier credit notes, advances and active holds.
+- The Procurement UI already contained bill creation, approval and hold forms; the missing server RPCs are now added on Stage 2.
+- These SQL changes have not been executed against an isolated database or production. Supplier bill permissions still require role mapping, and price variance approval remains outstanding.
