@@ -49,15 +49,16 @@ begin
  if not public.has_permission('inventory.adjustments.post',null) then raise exception 'Stock adjustment posting permission required' using errcode='42501'; end if;
  if p_idempotency_key is null then raise exception 'Idempotency key is required'; end if;
  select * into v_r from inventory.stock_adjustment_requests where stock_adjustment_request_id=p_stock_adjustment_request_id for update;
- if not found or v_r.request_status<>'APPROVED' or v_r.approved_by is null then raise exception 'Only independently approved stock adjustments can be posted'; end if;
- if v_r.requested_by=v_user or v_r.approved_by=v_user then raise exception 'Requester and approver cannot post the same stock adjustment'; end if;
+ if not found then raise exception 'Stock adjustment request not found'; end if;
  if v_r.inventory_movement_id is not null then return v_r.inventory_movement_id; end if;
+ if v_r.request_status<>'APPROVED' or v_r.approved_by is null then raise exception 'Only independently approved stock adjustments can be posted'; end if;
+ if v_r.requested_by=v_user or v_r.approved_by=v_user then raise exception 'Requester and approver cannot post the same stock adjustment'; end if;
  if v_r.inventory_lot_id is null then raise exception 'Stock adjustment posting requires a specific inventory lot'; end if;
  select * into v_scope from inventory.stock_scopes where stock_scope_id=v_r.stock_scope_id for update;
  if not found then raise exception 'Stock scope not found'; end if;
  select * into v_lot from inventory.inventory_lots where inventory_lot_id=v_r.inventory_lot_id for update;
  if not found or v_lot.product_id<>v_scope.product_id or v_lot.product_variant_id is distinct from v_scope.product_variant_id or v_lot.warehouse_id<>v_scope.warehouse_id then raise exception 'Inventory lot does not match the selected stock scope'; end if;
- select * into v_loc from logistics.storage_locations l join logistics.warehouse_zones z on z.warehouse_zone_id=l.warehouse_zone_id
+ select l.* into v_loc from logistics.storage_locations l join logistics.warehouse_zones z on z.warehouse_zone_id=l.warehouse_zone_id
  where l.storage_location_id=p_storage_location_id and l.location_status='ACTIVE' and z.zone_status='ACTIVE' and z.warehouse_id=v_scope.warehouse_id for update of l;
  if not found then raise exception 'Active storage location in the stock scope warehouse is required'; end if;
  if v_r.adjustment_direction not in ('INCREASE','DECREASE') then raise exception 'Unsupported stock adjustment direction'; end if;
