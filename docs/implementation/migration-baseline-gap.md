@@ -1,3 +1,19 @@
+## Follow-up — Stage 1/Stage 2 hardening migrations applied
+
+On 26 December 2026, the following three migrations were applied to the existing production Supabase project after successful transaction-wrapped dry runs against the live schema:
+
+- Version `20261226095131`, recorded name `20261225100000_role_aware_dashboard_access`.
+- Version `20261226095137`, recorded name `20261225143500_governance_doa_threshold_and_approval_hardening`.
+- Version `20261226095143`, recorded name `20261226100000_people_workspace_organisation_scope_hardening`.
+
+The repository migration files were renamed to match the actual applied versions. The governance migration also now defines the missing `public.list_doa_role_readiness()` RPC, which the Governance workspace was calling but which did not previously exist.
+
+Authenticated transaction tests passed for the dashboard-context RPC, DoA role-readiness RPC and People workspace read. These checks used the existing Platform Administrator identity and were rolled back. No business records, employee role assignments, Board appointments, DoA policies, thresholds or approval requests were created or changed. The HR migration added the narrowly scoped `identity.users.suspend` permission to the HR Manager role for controlled offboarding.
+
+**This follow-up does not resolve the older clean-reset baseline failure described above.** The source for the production-applied sales/pricing/orders migration remains missing from the repository, and the earlier stock-reservation migration still depends on sales tables that do not exist in a clean empty database. Do not treat the repository as fully reproducible until that older dependency and all related migration-history drift are reconciled.
+
+---
+
 # MAEL FOODS EMS — migration baseline reconciliation
 
 ## Finding
