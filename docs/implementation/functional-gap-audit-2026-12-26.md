@@ -101,3 +101,16 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - The UI calls the new server-side RPCs; it does not write directly to sales tables. The server and existing subledger functions remain authoritative for quantity/status/accounting validation.
 - Permission checks hide unavailable actions. The new return/credit-note permission codes are not yet mapped to staff roles; authorised administration must assign the correct roles before operational use.
 - Stage 2 source only. No production migration or deployment. GitHub-linked Vercel checks may report a build-rate-limit failure on the free account; this is an infrastructure limit and does not prove that the source build passed or failed. Local compile, SQL execution on an isolated database, and end-to-end testing remain required.
+
+
+## Follow-up implementation — supplier quotation evaluation
+
+- Added `20261226153000_procurement_supplier_quote_evaluation_rpc.sql` on Stage 2.
+- Introduced dedicated `procurement.supplier_quotations.read` and `procurement.supplier_quotations.evaluate` permissions.
+- Added a permission-scoped supplier quotation register with line details and evaluation history.
+- Added an authenticated evaluation RPC. It validates score ranges, recommendation values, non-empty notes, and that the quotation is received and still valid. The acting user is derived from `auth.uid()`.
+- Added a Procurement UI section to review quotations and record price, quality, delivery, compliance and optional overall scores, plus a documented recommendation.
+- No score weighting has been invented because the Board/management has not approved evaluation weights. Scores are recorded as entered; the system does not calculate an overall score.
+- An `AWARD` recommendation is advisory only. It does not award the supplier, create a PO, or bypass purchase-order approval and issuance.
+- The new permissions are not assigned automatically. The authorised administrator must map them to approved roles.
+- Stage 2 branch only. Migration not applied to production. No supplier quotations or evaluations were created. Isolated SQL validation, CI/build, role checks and browser E2E remain outstanding.
