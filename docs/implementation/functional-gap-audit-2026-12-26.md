@@ -37,6 +37,7 @@ The Finance and Logistics components currently expose refresh/search controls on
 The two existing EXITED employee records had deactivated profiles and revoked role assignments but retained ACTIVE MAEL-HQ organisation memberships. A targeted, idempotent migration `20261226100431_reconcile_exited_employee_memberships` reconciled those memberships to REVOKED, using the actor already recorded in each termination event. Verification now shows:
 - EXITED: 2 employees, 0 active memberships, 2 revoked memberships.
 - ONBOARDING: 1 employee, 1 active membership, 0 revoked memberships.
+- The existing ONBOARDING employee currently has no active system role assignment. The account therefore has no operational module access until an authorised administrator assigns the correct role. No role was guessed or assigned during this audit.
 No employee records were deleted and no employee history was removed.
 
 ## Release position
