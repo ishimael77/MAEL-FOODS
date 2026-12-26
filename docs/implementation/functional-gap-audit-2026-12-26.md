@@ -310,3 +310,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Posting requires a specific inventory lot and an active storage location in the same warehouse. Requests without a lot cannot be posted until the adjustment is corrected through an authorised workflow.
 - Added Inventory UI actions for approval/rejection and posting, including storage-location selection.
 - No adjustment was approved or posted during development. SQL migration validation, role assignment and end-to-end testing remain outstanding.
+
+
+## Inventory adjustment UI CI result
+
+- GitHub Actions run `51954974687` for commit `2d53bd734345a22f787b4cb38a2eba9936f0c409` passed dependency audit, role access tests, TypeScript validation and Vite production build.
+- The subsequent documentation-only commit does not change application code. The new SQL migrations are not exercised by frontend CI.
