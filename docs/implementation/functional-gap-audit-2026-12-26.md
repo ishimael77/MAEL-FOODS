@@ -71,3 +71,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Added an authenticated, permission-checked invoice creation RPC that derives the actor from `auth.uid()` and delegates to the existing invoicing engine. The underlying engine remains responsible for idempotency, accepted-delivery validation, order-line quantity limits and invoice ledger records.
 - Both RPCs revoke execution from `PUBLIC` and `anon`; authenticated execution is granted. The invoice creation action additionally requires `sales.invoices.create`.
 - This is a Stage 2 branch change only. It has not been applied to production. The UI integration, role assignment for invoice creation, SQL validation against an isolated database and end-to-end invoice test remain outstanding. No invoice or delivery data was created.
+
+
+## Follow-up implementation — customer invoice UI
+
+- Added an invoice issuance workflow to `src/components/SalesModule.tsx` on the Stage 2 branch.
+- The form loads invoice-eligible delivery lines from the new server RPC, groups selection by one sales order per invoice, shows accepted/already-invoiced/remaining quantities, and submits a unique idempotency key.
+- The browser cannot supply or override the acting user. The server RPC checks `sales.invoices.create`; the underlying engine validates accepted delivery status, prevents duplicate invoicing and enforces sales-order line quantity limits.
+- The button is hidden unless the signed-in user has both invoice-read and invoice-create permissions. Current production role mapping does not assign `sales.invoices.create` to any role, so an authorised role assignment is still required before an employee can use the feature. No role mapping has been guessed.
+- The frontend and RPC migration are committed to the Stage 2 branch only. Vercel preview checks were still pending at the time of this update. No production migration, invoice, customer, delivery or payment record was created. Full browser and database end-to-end testing remains outstanding.
