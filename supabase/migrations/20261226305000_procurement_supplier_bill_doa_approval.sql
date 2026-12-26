@@ -133,9 +133,9 @@ begin
 
  if p_decision='REJECT' then
   update governance.approval_requests set request_status='REJECTED',updated_at=now() where approval_request_id=p_approval_request_id;
-  update procurement.supplier_bills set bill_status='DRAFT',updated_at=now() where supplier_bill_id=v_request.transaction_id;
+  update procurement.supplier_bills set bill_status='VOID',voided_at=now(),voided_by=auth.uid(),void_reason='Rejected under Procurement DoA: '||btrim(p_reason),updated_at=now() where supplier_bill_id=v_request.transaction_id;
   insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
-  values(v_request.transaction_id,'DOA_APPROVAL_REJECTED',jsonb_build_object('reason',btrim(p_reason),'approval_request_id',p_approval_request_id),auth.uid());
+  values(v_request.transaction_id,'DOA_APPROVAL_REJECTED',jsonb_build_object('reason',btrim(p_reason),'approval_request_id',p_approval_request_id,'bill_voided',true),auth.uid());
   return;
  end if;
 
