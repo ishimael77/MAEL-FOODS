@@ -71,7 +71,7 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('procurement.supplier_quotations.record',null) then raise exception 'Supplier quotation record permission required' using errcode='42501'; end if;
  if p_idempotency_key is null or nullif(btrim(p_supplier_quotation_number),'') is null or p_quotation_date is null or p_valid_until is not null and p_valid_until<p_quotation_date then raise exception 'Quotation number, idempotency key and valid quotation dates are required'; end if;
- if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then raise exception 'At least one quoted product line is required'; end if;
+ if p_lines is null or jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then raise exception 'At least one quoted product line is required'; end if;
  if not exists(select 1 from org.organisations o join org.organisation_roles r on r.organisation_id=o.organisation_id where o.organisation_id=p_supplier_organisation_id and o.organisation_status='ACTIVE' and r.role_code='SUPPLIER' and r.role_status='ACTIVE') then raise exception 'An active supplier organisation is required'; end if;
  if not exists(select 1 from core.currencies where currency_code=p_currency_code and is_active) then raise exception 'Active quotation currency required'; end if;
  if p_rfq_id is not null and not exists(select 1 from procurement.supplier_request_for_quotations where rfq_id=p_rfq_id and currency_code=p_currency_code) then raise exception 'RFQ does not exist or currency does not match'; end if;
@@ -113,7 +113,7 @@ begin
  select * into v_q from procurement.supplier_quotations where supplier_quotation_id=p_supplier_quotation_id for update;
  if not found or v_q.quotation_status not in ('RECEIVED','UNDER_EVALUATION','SHORTLISTED') then raise exception 'Quotation is not open for evaluation'; end if;
  if v_q.valid_until is not null and v_q.valid_until<current_date then raise exception 'Expired quotation cannot be evaluated'; end if;
- if p_recommendation not in ('AWARD','SHORTLIST','REJECT','CLARIFICATION') or length(btrim(coalesce(p_evaluation_notes,'')))<5 then raise exception 'A valid recommendation and documented evaluation notes are required'; end if;
+ if p_recommendation is null or p_recommendation not in ('AWARD','SHORTLIST','REJECT','CLARIFICATION') or length(btrim(coalesce(p_evaluation_notes,'')))<5 then raise exception 'A valid recommendation and documented evaluation notes are required'; end if;
  if exists(select 1 from unnest(array[p_price_score,p_quality_score,p_delivery_score,p_compliance_score,p_total_score]) x where x is not null and (x<0 or x>100)) then raise exception 'Evaluation scores must be between 0 and 100'; end if;
  v_total:=coalesce(p_total_score,case when p_price_score is not null or p_quality_score is not null or p_delivery_score is not null or p_compliance_score is not null then round((coalesce(p_price_score,0)+coalesce(p_quality_score,0)+coalesce(p_delivery_score,0)+coalesce(p_compliance_score,0))/nullif((p_price_score is not null)::int+(p_quality_score is not null)::int+(p_delivery_score is not null)::int+(p_compliance_score is not null)::int,0),2) end);
  insert into procurement.supplier_quote_evaluations(evaluation_id,supplier_quotation_id,evaluated_by,price_score,quality_score,delivery_score,compliance_score,total_score,recommendation,evaluation_notes)
