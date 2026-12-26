@@ -24,13 +24,14 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.8.0
       - name: Start isolated local database
+        id: start_db
         run: supabase db start
       - name: Apply every migration from an empty local database
         run: supabase db reset --local
       - name: Stop local Supabase database
-        if: always()
+        if: always() && steps.start_db.outcome == 'success'
         run: supabase stop --no-backup
 
   validate:
