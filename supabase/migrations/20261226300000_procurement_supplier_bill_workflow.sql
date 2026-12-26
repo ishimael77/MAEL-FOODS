@@ -5,7 +5,8 @@ values
 ('procurement.supplier_bills.create','Create supplier bill drafts','PROCUREMENT','SUPPLIER_BILLS','CREATE','Create supplier bill drafts against accepted goods receipt quantities.',true),
 ('procurement.supplier_bills.submit','Submit supplier bills for approval','PROCUREMENT','SUPPLIER_BILLS','SUBMIT','Submit supplier bills for independent approval.',true),
 ('procurement.supplier_bills.approve','Approve supplier bills','PROCUREMENT','SUPPLIER_BILLS','APPROVE','Independently approve supplier bills after receipt and quantity checks.',true),
-('procurement.supplier_bills.hold','Place or release supplier bill holds','PROCUREMENT','SUPPLIER_BILLS','HOLD','Place or release documented supplier bill holds.',true)
+('procurement.supplier_bills.hold','Place supplier bill holds','PROCUREMENT','SUPPLIER_BILLS','HOLD','Place documented supplier bill holds.',true),
+('procurement.supplier_bills.hold.release','Release supplier bill holds','PROCUREMENT','SUPPLIER_BILLS','HOLD_RELEASE','Release documented supplier bill holds.',true)
 on conflict(permission_code) do update set permission_name=excluded.permission_name,permission_description=excluded.permission_description,is_active=true,is_sensitive=excluded.is_sensitive;
 
 create or replace function public.list_goods_receipt_candidates()
@@ -113,7 +114,7 @@ returns jsonb language plpgsql stable security definer set search_path=''
 as $f$
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
- if not (public.has_permission('procurement.supplier_bills.read',null) or public.has_permission('procurement.supplier_bills.create',null) or public.has_permission('procurement.supplier_bills.submit',null) or public.has_permission('procurement.supplier_bills.approve',null) or public.has_permission('procurement.supplier_bills.hold',null)) then raise exception 'Supplier bill read permission required' using errcode='42501'; end if;
+ if not (public.has_permission('procurement.supplier_bills.read',null) or public.has_permission('procurement.supplier_bills.create',null) or public.has_permission('procurement.supplier_bills.submit',null) or public.has_permission('procurement.supplier_bills.approve',null) or public.has_permission('procurement.supplier_bills.hold',null) or public.has_permission('procurement.supplier_bills.hold.release',null)) then raise exception 'Supplier bill read permission required' using errcode='42501'; end if;
  return jsonb_build_object('bills',coalesce((select jsonb_agg(jsonb_build_object(
   'supplier_bill_id',b.supplier_bill_id,'supplier_bill_number',b.supplier_bill_number,'supplier_invoice_number',b.supplier_invoice_number,
   'supplier_organisation_id',b.supplier_organisation_id,'supplier_name',coalesce(o.trading_name,o.legal_name),
@@ -173,7 +174,7 @@ returns void language plpgsql security definer set search_path=''
 as $f$
 declare v_user uuid:=auth.uid();v_bill uuid;v_paid numeric;v_credit numeric;v_advance numeric;v_held numeric;v_total numeric;
 begin
- if v_user is null or not public.has_permission('procurement.supplier_bills.hold',null) then raise exception 'Supplier bill hold permission required' using errcode='42501'; end if;
+ if v_user is null or not public.has_permission('procurement.supplier_bills.hold.release',null) then raise exception 'Supplier bill hold release permission required' using errcode='42501'; end if;
  if length(btrim(coalesce(p_reason,'')))<5 then raise exception 'A release reason is required'; end if;
  select supplier_bill_id into v_bill from procurement.supplier_bill_holds where supplier_bill_hold_id=p_supplier_bill_hold_id for update;
  if v_bill is null then raise exception 'Supplier bill hold not found'; end if;
