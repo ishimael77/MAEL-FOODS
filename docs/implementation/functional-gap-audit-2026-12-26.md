@@ -243,3 +243,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Added `20261226252000_tax_configuration_access_and_overlap_guard.sql`: read access is permission-scoped and application rejects overlapping active effective periods for the same tax code.
 - Added Settings UI for proposals, independent approval/rejection and application. No tax rate, law reference or approval reference has been invented.
 - No tax code or rate has been created. The feature is Stage 2 only; SQL migration execution, role mapping and legal/finance review remain outstanding. The system continues to block quotation issuance while no approved tax codes/rates are configured.
+
+
+## Tax settings UI CI result
+
+- GitHub Actions run `51952856109` for commit `8c6d47858fdf18b4a7bd78a32802c11b9ec9bf0e` passed: dependency security audit, role-based module access tests, TypeScript validation and Vite production build.
+- The SQL migrations themselves are not executed by this CI workflow; database validation remains separate.
