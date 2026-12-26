@@ -92,3 +92,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - All six RPCs revoke execution from `PUBLIC` and `anon`; authenticated execution is granted. The new permission codes are not automatically assigned to staff roles. The authorised administrator must assign them according to the approved role matrix before use; no role authority has been guessed.
 - The invoice-line lookup excludes cancelled returns when calculating prior returned quantity.
 - This remains a Stage 2 branch migration. It has not been applied to production. Return/credit-note frontend screens, isolated database migration validation, role-by-role checks and end-to-end testing remain outstanding. No customer return or credit note was created.
+
+
+## Follow-up implementation — customer returns and credit notes UI
+
+- Added a Returns & Credit Notes workspace to `src/components/SalesModule.tsx` on the Stage 2 branch.
+- Staff with the relevant permissions can register a return against an issued invoice, see remaining returnable quantities, record physical receipt evidence, inspect each returned line (accepted/rejected quantities and disposition), prepare a credit note from accepted quantities, and issue a draft credit note only when the current user differs from its preparer.
+- The UI calls the new server-side RPCs; it does not write directly to sales tables. The server and existing subledger functions remain authoritative for quantity/status/accounting validation.
+- Permission checks hide unavailable actions. The new return/credit-note permission codes are not yet mapped to staff roles; authorised administration must assign the correct roles before operational use.
+- Stage 2 source only. No production migration or deployment. GitHub-linked Vercel checks may report a build-rate-limit failure on the free account; this is an infrastructure limit and does not prove that the source build passed or failed. Local compile, SQL execution on an isolated database, and end-to-end testing remain required.
