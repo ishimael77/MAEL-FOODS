@@ -80,9 +80,10 @@ grant select,insert,update on governance.internal_audit_engagements,governance.i
 create or replace function public.list_internal_audit_workspace()
 returns jsonb language plpgsql stable security definer set search_path=''
 as $f$
+declare v_full boolean:=public.has_permission('audit.records.read',null) or public.has_permission('audit.records.perform',null) or public.has_permission('audit.findings.verify',null);
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
- if not public.has_permission('audit.records.read',null) then raise exception 'Internal audit read permission required' using errcode='42501'; end if;
+ if not v_full and not public.has_permission('audit.findings.respond',null) then raise exception 'Internal audit read permission required' using errcode='42501'; end if;
  return jsonb_build_object(
   'engagements',coalesce((select jsonb_agg(jsonb_build_object(
    'internal_audit_engagement_id',e.internal_audit_engagement_id,'engagement_number',e.engagement_number,
@@ -90,13 +91,13 @@ begin
    'objectives',e.objectives,'auditee_department',e.auditee_department,'lead_auditor_id',e.lead_auditor_id,
    'planned_start_date',e.planned_start_date,'planned_end_date',e.planned_end_date,'engagement_status',e.engagement_status,
    'finding_count',(select count(*) from governance.internal_audit_findings f where f.internal_audit_engagement_id=e.internal_audit_engagement_id)
-  ) order by e.planned_start_date desc) from governance.internal_audit_engagements e),'[]'::jsonb),
-  'action_owners',coalesce((select jsonb_agg(jsonb_build_object('user_id',p.user_id,'display_name',coalesce(nullif(p.display_name,''),'Team member')) order by p.display_name) from identity.profiles p where p.profile_status='ACTIVE'),'[]'::jsonb),
+  ) order by e.planned_start_date desc) from governance.internal_audit_engagements e where v_full or exists(select 1 from governance.internal_audit_findings f where f.internal_audit_engagement_id=e.internal_audit_engagement_id and f.action_owner_id=auth.uid())),'[]'::jsonb),
+  'action_owners',coalesce((select jsonb_agg(jsonb_build_object('user_id',p.user_id,'display_name',coalesce(nullif(p.display_name,''),'Team member')) order by p.display_name) from identity.profiles p where v_full and p.profile_status='ACTIVE'),'[]'::jsonb),
   'events',coalesce((select jsonb_agg(jsonb_build_object(
    'internal_audit_action_event_id',ev.internal_audit_action_event_id,'internal_audit_engagement_id',ev.internal_audit_engagement_id,
    'internal_audit_finding_id',ev.internal_audit_finding_id,'event_type',ev.event_type,'event_data',ev.event_data,
    'actor_id',ev.actor_id,'occurred_at',ev.occurred_at
-  ) order by ev.occurred_at desc) from governance.internal_audit_action_events ev),'[]'::jsonb),
+  ) order by ev.occurred_at desc) from governance.internal_audit_action_events ev where v_full or ev.actor_id=auth.uid() or exists(select 1 from governance.internal_audit_findings f where f.internal_audit_finding_id=ev.internal_audit_finding_id and f.action_owner_id=auth.uid())),'[]'::jsonb),
   'findings',coalesce((select jsonb_agg(jsonb_build_object(
    'internal_audit_finding_id',f.internal_audit_finding_id,'internal_audit_engagement_id',f.internal_audit_engagement_id,
    'engagement_number',e.engagement_number,'engagement_title',e.engagement_title,
@@ -109,7 +110,7 @@ begin
    'verified_by',f.verified_by,'verified_at',f.verified_at,'verification_notes',f.verification_notes,
    'created_by',f.created_by,'created_at',f.created_at
   ) order by case f.severity when 'CRITICAL' then 1 when 'HIGH' then 2 when 'MODERATE' then 3 else 4 end,f.action_due_date)
-  from governance.internal_audit_findings f join governance.internal_audit_engagements e using(internal_audit_engagement_id)),'[]'::jsonb)
+  from governance.internal_audit_findings f join governance.internal_audit_engagements e using(internal_audit_engagement_id) where v_full or f.action_owner_id=auth.uid()),'[]'::jsonb)
  );
 end;$f$;
 
