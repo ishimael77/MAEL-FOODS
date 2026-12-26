@@ -265,3 +265,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - GitHub Actions run `51953281095` for commit `c9017c2d4b40d6414fcbbf8776e8f8323c787553` passed dependency audit, role access tests, TypeScript validation and Vite production build.
 - The production `core.system_sequences` table currently contains zero configured sequences, and no existing frontend code references that table. The new proposal workflow controls sequence settings but is not yet wired into invoice/order/dispatch number generation. Do not treat numbering as complete or change live document numbering until the Board/management approves initial sequence definitions and generation is migrated to the server-side sequence allocator.
 - Payment terms remain absent from the current database schema. Their data model, approval workflow and integration into Sales/Procurement remain outstanding.
+
+
+## Procurement — supplier quotation capture and evaluation
+
+- Added `20261226270000_procurement_supplier_quotation_workflow.sql`: permission-scoped supplier/product/unit/currency reference data, supplier quotation register, idempotent quotation capture with line-level prices/tax/freight/lead times/quality notes, and supplier quotation evaluation.
+- The evaluation RPC validates component scores, stores evaluator and timestamp, records recommendation and notes, and moves the quotation through evaluation/shortlist/rejected states. An AWARD recommendation remains a recommendation only; it does not award business or issue a purchase order.
+- Added quotation recording UI with multiple product lines and evaluation UI for authorised evaluators.
+- GitHub Actions runs `51953950371` and `51953943054` for frontend commit `c3bb3089939278f2838cc7d50a8af1d1367d6144` passed dependency audit, role access tests, TypeScript validation and Vite production build.
+- The database migration is Stage 2 only and has not been applied to production or validated on an isolated database. Supplier quote role permissions still require authorised role assignment. Separate award/PO conversion and multi-evaluator approval controls remain outstanding.
