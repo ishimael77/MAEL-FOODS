@@ -4,9 +4,13 @@ on:
   push:
     branches:
       - foundation/mael-ems-rebuild
+      - 'stage1/**'
+      - 'stage2/**'
   pull_request:
     branches:
       - foundation/mael-ems-rebuild
+      - 'stage1/**'
+      - 'stage2/**'
 
 permissions:
   contents: read
