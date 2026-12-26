@@ -207,3 +207,16 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51950853314` for commit `3aac42c91726897474971edf1ff6d0d89a2a70e0` passed: dependency security audit, role-based module access tests, TypeScript validation and Vite production build.
 - The later duplicate-dispatch guard is SQL-only and does not change the frontend build. The newest migration still requires isolated database execution and security validation.
+
+
+## Follow-up implementation — supplier payments and Finance DoA
+
+- Added `20261226240000_finance_supplier_payment_workflow.sql`: permission-scoped supplier/currency lookup, supplier payment register, idempotent request capture, Finance DoA submission, multi-step approval decisions, execution wrapper, and allocation to eligible approved bills.
+- Added `20261226241000_finance_supplier_payment_allocation_guard.sql`: validates payment/bill supplier and currency match, maker-checker approval snapshot, and bill outstanding balance after payment allocations, supplier advances, credit notes and active holds.
+- Added `20261226242000_finance_supplier_payment_approval_read_model.sql` to show the linked approval request and current step in the payment register.
+- Added `20261226243000_finance_supplier_payment_idempotency.sql` so retrying the same payment request cannot create a duplicate payment.
+- Added `20261226244000_finance_supplier_payment_allocation_idempotency.sql` so allocation retries cannot double-allocate, and the bill status is recalculated including payment, advance, credit-note and hold balances.
+- Added Finance UI for recording supplier payment requests, submitting them to Finance DoA, recording authorised decisions, marking approved payments paid, and allocating paid amounts to matching approved bills.
+- **Critical launch blocker confirmed:** the production database currently has no DoA policy versions and no finance ledger books. Therefore payment submission will be rejected until the Board-approved Finance DoA policy and thresholds are configured, and no ledger posting is available until the Finance ledger book is configured. This is intentional fail-closed behaviour. No payment, approval, transfer or allocation was created during development.
+- New payment permissions are not assigned automatically. Approval actions require the existing governance approval permission plus the correctly scoped active role defined by the Board-approved threshold.
+- These migrations and screens are Stage 2 only. Isolated SQL execution, role-by-role checks, Finance E2E and Board DoA/ledger configuration remain outstanding.
