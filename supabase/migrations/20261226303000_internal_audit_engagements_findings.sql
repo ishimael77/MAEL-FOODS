@@ -3,7 +3,8 @@ begin;
 insert into identity.permissions(permission_code,permission_name,domain_code,resource_code,action_code,permission_description,is_sensitive)
 values
  ('audit.findings.respond','Respond to internal audit findings','AUDIT','FINDINGS','RESPOND','Submit management responses and corrective-action progress for assigned audit findings.',true),
- ('audit.findings.verify','Independently verify internal audit corrective actions','AUDIT','FINDINGS','VERIFY','Independently verify, reopen or accept-risk decisions for audit findings.',true)
+ ('audit.findings.verify','Independently verify internal audit corrective actions','AUDIT','FINDINGS','VERIFY','Independently verify or reopen audit findings.',true),
+ ('audit.findings.accept_risk','Approve formal acceptance of internal audit risk','AUDIT','FINDINGS','ACCEPT_RISK','Record Board-approved acceptance of an internal audit finding with a resolution reference.',true)
 on conflict(permission_code) do update
 set permission_name=excluded.permission_name,permission_description=excluded.permission_description,is_active=true,is_sensitive=true;
 
@@ -21,6 +22,14 @@ select r.role_id,p.permission_id
 from identity.roles r
 join identity.permissions p on p.permission_code='audit.records.read'
 where r.role_code in ('BOARD_MEMBER','MANAGING_DIRECTOR') and r.is_active
+on conflict do nothing;
+
+-- Formal risk acceptance is a Board decision, not an Internal Audit decision.
+insert into identity.role_permissions(role_id,permission_id)
+select r.role_id,p.permission_id
+from identity.roles r
+join identity.permissions p on p.permission_code='audit.findings.accept_risk'
+where r.role_code='BOARD_MEMBER' and r.is_active
 on conflict do nothing;
 
 insert into identity.role_permissions(role_id,permission_id)
@@ -106,7 +115,7 @@ grant select,insert,update on governance.internal_audit_engagements,governance.i
 create or replace function public.list_internal_audit_workspace()
 returns jsonb language plpgsql stable security definer set search_path=''
 as $f$
-declare v_full boolean:=public.has_permission('audit.records.read',null) or public.has_permission('audit.records.perform',null) or public.has_permission('audit.findings.verify',null);
+declare v_full boolean:=public.has_permission('audit.records.read',null) or public.has_permission('audit.records.perform',null) or public.has_permission('audit.findings.verify',null) or public.has_permission('audit.findings.accept_risk',null);
 begin
  if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not v_full and not public.has_permission('audit.findings.respond',null) then raise exception 'Internal audit read permission required' using errcode='42501'; end if;
@@ -261,14 +270,13 @@ declare v_user uuid:=auth.uid();v_f governance.internal_audit_findings%rowtype;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('audit.findings.verify',null) then raise exception 'Independent audit verification permission required' using errcode='42501'; end if;
- if p_decision is null or p_decision not in ('CLOSE','REOPEN','ACCEPT_RISK') or nullif(btrim(p_notes),'') is null then raise exception 'A valid verification decision and notes are required'; end if;
+ if p_decision is null or p_decision not in ('CLOSE','REOPEN') or nullif(btrim(p_notes),'') is null then raise exception 'A valid verification decision and notes are required'; end if;
  select * into v_f from governance.internal_audit_findings where internal_audit_finding_id=p_finding_id for update;
  if not found or v_f.created_by=v_user or v_f.action_owner_id=v_user then raise exception 'Finding verifier must be independent of the auditor and management action owner'; end if;
  if p_decision='CLOSE' and v_f.finding_status<>'READY_FOR_VERIFICATION' then raise exception 'Only findings submitted for verification can be closed'; end if;
- if p_decision='ACCEPT_RISK' and v_f.finding_status not in ('OPEN','IN_PROGRESS','READY_FOR_VERIFICATION') then raise exception 'Finding cannot be accepted in its current state'; end if;
  if p_decision='REOPEN' and v_f.finding_status not in ('READY_FOR_VERIFICATION','CLOSED','ACCEPTED_RISK') then raise exception 'Finding cannot be reopened in its current state'; end if;
  update governance.internal_audit_findings set
-  finding_status=case p_decision when 'CLOSE' then 'CLOSED' when 'ACCEPT_RISK' then 'ACCEPTED_RISK' else 'REOPENED' end,
+  finding_status=case p_decision when 'CLOSE' then 'CLOSED' else 'REOPENED' end,
   verified_by=case when p_decision='REOPEN' then null else v_user end,
   verified_at=case when p_decision='REOPEN' then null else now() end,
   verification_notes=case when p_decision='REOPEN' then null else btrim(p_notes) end,
@@ -276,8 +284,27 @@ begin
  where internal_audit_finding_id=p_finding_id;
  insert into governance.internal_audit_action_events(internal_audit_engagement_id,internal_audit_finding_id,event_type,event_data,actor_id)
  values(v_f.internal_audit_engagement_id,p_finding_id,
-  case p_decision when 'CLOSE' then 'VERIFIED_CLOSED' when 'ACCEPT_RISK' then 'ACCEPTED_RISK' else 'REOPENED' end,
+  case p_decision when 'CLOSE' then 'VERIFIED_CLOSED' else 'REOPENED' end,
   jsonb_build_object('decision',p_decision,'notes',btrim(p_notes)),v_user);
+end;$f$;
+
+create or replace function public.accept_internal_audit_finding_risk(p_finding_id uuid,p_resolution_reference varchar,p_notes text)
+returns void language plpgsql security definer set search_path=''
+as $f$
+declare v_user uuid:=auth.uid();v_f governance.internal_audit_findings%rowtype;
+begin
+ if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if not public.has_permission('audit.findings.accept_risk',null) then raise exception 'Board risk acceptance permission required' using errcode='42501'; end if;
+ if nullif(btrim(p_resolution_reference),'') is null or nullif(btrim(p_notes),'') is null then raise exception 'Board resolution reference and rationale are required'; end if;
+ select * into v_f from governance.internal_audit_findings where internal_audit_finding_id=p_finding_id for update;
+ if not found or v_f.created_by=v_user or v_f.action_owner_id=v_user then raise exception 'Risk acceptance must be independent of the auditor and action owner'; end if;
+ if v_f.finding_status not in ('OPEN','IN_PROGRESS','READY_FOR_VERIFICATION') then raise exception 'Finding cannot be accepted in its current state'; end if;
+ update governance.internal_audit_findings set finding_status='ACCEPTED_RISK',verified_by=v_user,verified_at=now(),
+  verification_notes='Board resolution '||btrim(p_resolution_reference)||': '||btrim(p_notes),updated_at=now()
+ where internal_audit_finding_id=p_finding_id;
+ insert into governance.internal_audit_action_events(internal_audit_engagement_id,internal_audit_finding_id,event_type,event_data,actor_id)
+ values(v_f.internal_audit_engagement_id,p_finding_id,'ACCEPTED_RISK',
+  jsonb_build_object('resolution_reference',btrim(p_resolution_reference),'notes',btrim(p_notes)),v_user);
 end;$f$;
 
 revoke all on function public.list_internal_audit_workspace() from public,anon;
@@ -286,11 +313,13 @@ revoke all on function public.set_internal_audit_engagement_status(uuid,varchar,
 revoke all on function public.create_internal_audit_finding(uuid,varchar,varchar,text,text,text,text,varchar,text,uuid,date) from public,anon;
 revoke all on function public.respond_internal_audit_finding(uuid,text,text,boolean) from public,anon;
 revoke all on function public.verify_internal_audit_finding(uuid,varchar,text) from public,anon;
+revoke all on function public.accept_internal_audit_finding_risk(uuid,varchar,text) from public,anon;
 grant execute on function public.list_internal_audit_workspace() to authenticated;
 grant execute on function public.create_internal_audit_engagement(varchar,varchar,varchar,text,text,varchar,date,date) to authenticated;
 grant execute on function public.set_internal_audit_engagement_status(uuid,varchar,text) to authenticated;
 grant execute on function public.create_internal_audit_finding(uuid,varchar,varchar,text,text,text,text,varchar,text,uuid,date) to authenticated;
 grant execute on function public.respond_internal_audit_finding(uuid,text,text,boolean) to authenticated;
 grant execute on function public.verify_internal_audit_finding(uuid,varchar,text) to authenticated;
+grant execute on function public.accept_internal_audit_finding_risk(uuid,varchar,text) to authenticated;
 
 commit;
