@@ -4,6 +4,22 @@
 
 BEGIN;
 
+-- The original foundation schema allowed only one threshold row per transaction,
+-- currency and step. That prevented separate amount bands at the same step.
+-- Replace it with uniqueness per amount band and step.
+ALTER TABLE governance.doa_approval_thresholds
+  DROP CONSTRAINT IF EXISTS doa_approval_thresholds_policy_version_id_transaction_type_currency_code_step_number_key;
+
+CREATE UNIQUE INDEX IF NOT EXISTS doa_approval_thresholds_band_step_unique
+  ON governance.doa_approval_thresholds (
+    policy_version_id,
+    transaction_type,
+    currency_code,
+    minimum_amount,
+    (COALESCE(maximum_amount, 99999999999999999999::numeric)),
+    step_number
+  );
+
 -- A threshold band may intentionally recur at several approval steps (for example,
 -- Finance Manager at step 1 and Managing Director at step 2). Overlap is prohibited
 -- only between different amount bands at the SAME step.
@@ -96,7 +112,14 @@ BEGIN
     p_policy_version_id,v_transaction_type,upper(btrim(p_currency_code)),
     p_minimum_amount,p_maximum_amount,p_step_number,v_role_id,p_required_approvals
   )
-  ON CONFLICT(policy_version_id,transaction_type,currency_code,step_number)
+  ON CONFLICT (
+    policy_version_id,
+    transaction_type,
+    currency_code,
+    minimum_amount,
+    (COALESCE(maximum_amount, 99999999999999999999::numeric)),
+    step_number
+  )
   DO UPDATE SET
     minimum_amount=EXCLUDED.minimum_amount,
     maximum_amount=EXCLUDED.maximum_amount,
