@@ -150,3 +150,15 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Before submission, the server now verifies cumulative billed quantity separately for each goods-receipt line against the accepted quantity on that exact line, in addition to the existing underlying PO-line cumulative quantity and PO price checks.
 - This prevents shifting accepted quantities between different receipt lots/lines under the same PO.
 - The submitter may prepare and submit their own draft; the actual bill approver must still be a different person under the existing maker-checker rule. No extra creator/submitter restriction has been added.
+
+
+## Follow-up implementation — inventory FEFO reservations
+
+- Added `20261226200000_inventory_sales_order_reservation_rpc.sql`.
+- Adds a scoped candidate lookup for confirmed sales orders whose credit snapshot permits reservation, excluding orders with an existing active/partially released reservation.
+- Adds an authenticated wrapper around the existing FEFO reservation engine. It derives the actor from `auth.uid()`, requires both inventory reservation and sales-order read permissions, and uses an idempotency key.
+- Added a reservation form in the Inventory workspace. It allows selection of an eligible confirmed order and active warehouse; the server allocates eligible saleable lots by earliest expiry and rejects expired, quarantined or unavailable quantities.
+- No reservation was created during development. Existing inventory master data is empty.
+- GitHub Actions run `51949851306` for commit `159c1ae7c4cd73d558ac55d802cbdc31b5262cf2` passed: dependency audit, role access tests, TypeScript validation and Vite production build all succeeded.
+- Remaining inventory work: reservation release/override workflow with auditable independent authorisation; cycle-count sessions; and a properly authorised adjustment approval/posting workflow. The database currently has no cycle-count tables or adjustment decision/posting RPC. We will not expose direct stock changes or invent DoA thresholds to fill this gap.
+- Vercel deployments remain rate-limited on the free account; the successful GitHub Actions build is separate from Vercel deployment verification.
