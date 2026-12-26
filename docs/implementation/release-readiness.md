@@ -1,3 +1,40 @@
+# Current engineering checkpoint — 26 December 2026 (authoritative)
+
+This checkpoint supersedes earlier snapshots below.
+
+## Work completed in this pass
+- Applied three hardening migrations to the existing production Supabase project `mael-foods-production` after each migration passed a transaction-wrapped dry run against the live schema:
+  - `20261226095131` — role-aware dashboard access (recorded name: `20261225100000_role_aware_dashboard_access`).
+  - `20261226095137` — governance DoA threshold and approval hardening (recorded name: `20261225143500_governance_doa_threshold_and_approval_hardening`).
+  - `20261226095143` — People workspace organisation-scope and offboarding hardening (recorded name: `20261226100000_people_workspace_organisation_scope_hardening`).
+- Added `public.list_doa_role_readiness()` to the governance migration because the frontend called this RPC but it did not previously exist. It returns only active approval-capable roles and counts only correctly scoped, active holders.
+- Verified that all seven key RPCs now exist in production: dashboard context, Board summary, DoA readiness, DoA threshold save, approval decision, People workspace and employee offboarding.
+- Authenticated transaction tests using the existing Platform Administrator identity passed for dashboard context (`PLATFORM_ADMIN`), DoA readiness and the People workspace read. The tests were rolled back and created no business records.
+- Reconciled the three new repository migration filenames to the actual versions recorded by Supabase, so the migration runner will not attempt to replay them under their old filenames.
+- The Stage 2 Vercel preview for commit `f4f6586226692474e7845a997dfcc3fc2f326c15` reached READY. GitHub Actions validation for the latest commit was still running at the time of this checkpoint.
+
+## Production data and permissions
+- No employee, customer, supplier, product, order, stock, payment, journal or approval-request records were created or deleted.
+- No employee role assignment, Board appointment, DoA policy or monetary threshold was created or changed.
+- The HR hardening migration added the narrowly scoped `identity.users.suspend` permission to the HR Manager role for the controlled offboarding workflow.
+- Existing employee records remain: 2 EXITED and 1 ONBOARDING.
+- Active DoA policies: 0; active DoA thresholds: 0; pending approvals: 0.
+- Product catalogue entries: 0; customer organisations: 0; supplier organisations: 0; warehouses: 0.
+
+## Still blocking full production release
+- The repository migration baseline is still not reproducible from an empty database: production contains an earlier applied sales migration whose source is missing from the repository, and the stock-reservation migration depends on those sales tables. See [migration baseline report](migration-baseline-gap.md). The three newly applied migrations are reconciled, but the older baseline gap is not fixed.
+- The new EMS code has not been merged to `main`; PRs #2, #4, #5 and #6 remain drafts.
+- The Stage 2 preview is not the production app. The latest production-target deployment attempt was CANCELED; the last READY production-target deployment is an older `main` commit. No production cutover has occurred.
+- Department-scoped RBAC and assigned-officer work queues remain withheld until the role model and data ownership are implemented.
+- Authenticated role-by-role end-to-end testing remains incomplete. The current live data has no active Board/MD/department approval holders.
+- Leaked-password protection remains disabled and must be enabled in Supabase Auth before launch.
+- Board approval of DoA limits/reserved matters, business onboarding, approved pricing, tax setup, warehouse setup and opening balances remain outstanding.
+
+## Release decision
+Database hardening required by the Stage 1/Stage 2 dashboard, DoA and HR changes is now applied to the existing Supabase project and key read RPCs have passed authenticated transaction tests. **MAEL FOODS EMS is still not production-ready and has not replaced the existing production application.** Keep the current production deployment intact until the baseline, remaining security controls, role-based acceptance tests and business approvals are complete.
+
+---
+
 ## Current release checkpoint — 26 December 2026
 
 - Engineering branch: `stage2/governance-doa-controls`.
