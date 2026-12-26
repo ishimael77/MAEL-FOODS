@@ -330,3 +330,14 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51955251723` for commit `004fd3a8f0342cc0879333f055b231e98a47e0b3` passed dependency audit, role access tests, TypeScript validation and Vite production build.
 - The statement SQL migration is not executed by frontend CI and still requires isolated database validation.
+
+
+## Procurement — supplier bill API integration (Stage 2)
+
+- Added `20261226290000_procurement_supplier_bill_workflow.sql` with authenticated, permission-scoped public APIs for supplier bill candidate listing, draft creation, workspace reads, submission, independent approval, hold placement and hold release.
+- Bill candidates are limited to issued/partially received/fully received purchase orders and receipt quantities covered by authorised or applied ACCEPT quality dispositions. Candidate balances subtract quantities already billed, including drafts, to prevent duplicate billing.
+- Draft capture validates the supplier invoice reference, PO ownership, receipt-line/PO-line relationship, accepted unbilled quantity and non-negative monetary components. It snapshots descriptions and calculates draft totals; submission delegates to the existing subledger validation, which checks accepted/ordered cumulative quantities and exact PO unit-price match.
+- Added public wrappers that derive the actor from `auth.uid()`, check distinct permissions, and invoke the existing SECURITY DEFINER procurement functions. The existing bill approval function prohibits the submitter from approving their own bill. Hold placement and release require documented reasons.
+- Added the independent bill approval action to the Procurement UI. The UI now calls the new public API names consistently.
+- Production schema inspection found the underlying submit/approve/hold/release routines but no matching public wrappers or public candidate/workspace/draft functions. The new SQL migration remains Stage 2 only: it has NOT been applied to production and has not been executed against an isolated database. SQL runtime validation, authenticated role-by-role integration tests, and permission-to-role assignment remain outstanding.
+- CI initially caught an unrelated existing Sales TypeScript error (`canStatementRead` was referenced without a declaration). The unsupported Customer Statements tab was hidden until its permission and API exist. GitHub Actions run `51955344061` for commit `36d971ae970901b071bde9c8c126d5fb6d848d82` passed dependency audit, role-based module tests, TypeScript validation and Vite production build. The subsequent SQL-only draft-total adjustment is commit `9e48206ee8e511f242657eccbf9c792ceb9f6d35`; its CI run was queued at the time of this note.
