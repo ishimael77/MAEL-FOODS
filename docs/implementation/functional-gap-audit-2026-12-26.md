@@ -62,3 +62,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Migration `20261226113000_sales_customer_payment_allocation_rpc` is committed and applied to the production Supabase project. Post-apply verification confirms both functions are SECURITY DEFINER with an empty search path, executable by `authenticated`, and not executable by `anon`.
 - The new frontend commit is `c5378dc30b48689c47e376749a35569f4777cdea`. GitHub Actions validation completed successfully and the MAEL FOODS Vercel preview deployment completed successfully. No payment or invoice was created or allocated during validation.
 - End-to-end allocation against a real invoice remains untested because production customer and invoice master data is empty. The allocation workflow is not yet available on the live EMS domain until the reviewed Stage 2 branch is released through the approved cutover process.
+
+
+## Follow-up implementation — invoice browser RPC foundation
+
+- Added migration `20261226130000_sales_customer_invoice_browser_rpc.sql` on `stage2/governance-doa-controls`.
+- Added an authenticated, permission-checked read RPC that lists only accepted delivery quantities that remain uninvoiced, with customer/order context and the remaining eligible quantity.
+- Added an authenticated, permission-checked invoice creation RPC that derives the actor from `auth.uid()` and delegates to the existing invoicing engine. The underlying engine remains responsible for idempotency, accepted-delivery validation, order-line quantity limits and invoice ledger records.
+- Both RPCs revoke execution from `PUBLIC` and `anon`; authenticated execution is granted. The invoice creation action additionally requires `sales.invoices.create`.
+- This is a Stage 2 branch change only. It has not been applied to production. The UI integration, role assignment for invoice creation, SQL validation against an isolated database and end-to-end invoice test remain outstanding. No invoice or delivery data was created.
