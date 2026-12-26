@@ -24,6 +24,14 @@
 - The current role catalogue has no distinct `DEPARTMENT_MANAGER` role. Department-head data is not a substitute for backend department-scoped RBAC; department-level record access remains withheld.
 - A READY Vercel preview confirms frontend build/deployment, not database/runtime correctness.
 
+### Migration baseline blocker
+
+- A clean local Supabase reset was attempted in GitHub Actions. It stopped at `20261222000012_stock_reservations_fefo.sql` because `sales.sales_orders` did not exist in the empty database.
+- Production migration history contains applied version `20261222060931`, named `sales_pricing_quotations_orders`, but its source file is absent from the repository.
+- Production catalog confirms the sales order and quotation tables exist. This is repository-to-production migration-history drift, not a proven failure of the Stage 1/Stage 2 migrations.
+- The empty-database reset CI job was removed until the baseline is reconciled. The frontend dependency, test, TypeScript and build checks remain enabled.
+- Full evidence and recovery steps: [Migration baseline reconciliation report](migration-baseline-gap.md).
+
 ### Live production checkpoint (read-only)
 
 - MAEL-HQ organisation: one record, status PENDING.
