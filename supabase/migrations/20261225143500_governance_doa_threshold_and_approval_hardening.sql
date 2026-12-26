@@ -411,4 +411,97 @@ $function$;
 REVOKE ALL ON FUNCTION public.decide_purchase_order_approval(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.decide_purchase_order_approval(uuid,text,text) TO authenticated;
 
+-- Governance UI readiness register: only roles with approval-decision authority
+-- are shown, and holder counts include only active users with correctly scoped
+-- role assignments and active MAEL-HQ membership where organisation-scoped.
+CREATE OR REPLACE FUNCTION public.list_doa_role_readiness()
+RETURNS TABLE (
+  role_code text,
+  role_name text,
+  scope_type text,
+  active_holders bigint,
+  used_by_policy boolean
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_organisation_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT o.organisation_id INTO v_organisation_id
+  FROM org.organisations o
+  WHERE o.organisation_code = 'MAEL-HQ'
+  LIMIT 1;
+
+  IF v_organisation_id IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM identity.current_user_permissions(v_organisation_id) p
+    WHERE p.permission_code IN (
+      'governance.policies.read',
+      'governance.policies.manage',
+      'governance.policies.approve'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Governance policy read permission required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    r.role_code::text,
+    r.role_name::text,
+    r.scope_type::text,
+    count(DISTINCT ur.user_id) FILTER (
+      WHERE profile.user_id IS NOT NULL
+        AND (
+          (r.scope_type = 'SYSTEM' AND ur.organisation_id IS NULL)
+          OR (
+            r.scope_type = 'ORGANISATION'
+            AND ur.organisation_id = v_organisation_id
+            AND membership.user_id IS NOT NULL
+          )
+        )
+    )::bigint AS active_holders,
+    EXISTS (
+      SELECT 1
+      FROM governance.doa_approval_thresholds t
+      WHERE t.approver_role_id = r.role_id
+        AND t.is_active
+    ) AS used_by_policy
+  FROM identity.roles r
+  JOIN identity.role_permissions rp ON rp.role_id = r.role_id
+  JOIN identity.permissions permission
+    ON permission.permission_id = rp.permission_id
+   AND permission.permission_code = 'governance.approvals.decide'
+   AND permission.is_active
+  LEFT JOIN identity.user_roles ur
+    ON ur.role_id = r.role_id
+   AND ur.revoked_at IS NULL
+   AND ur.effective_from <= now()
+   AND (ur.effective_to IS NULL OR ur.effective_to > now())
+  LEFT JOIN identity.profiles profile
+    ON profile.user_id = ur.user_id
+   AND profile.profile_status = 'ACTIVE'
+  LEFT JOIN org.organisation_memberships membership
+    ON membership.user_id = ur.user_id
+   AND membership.organisation_id = v_organisation_id
+   AND membership.membership_status = 'ACTIVE'
+   AND membership.revoked_at IS NULL
+   AND membership.effective_from <= now()
+   AND (membership.effective_to IS NULL OR membership.effective_to > now())
+  WHERE r.is_active
+  GROUP BY r.role_id, r.role_code, r.role_name, r.scope_type
+  ORDER BY r.role_name;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.list_doa_role_readiness() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.list_doa_role_readiness() TO authenticated;
+
 COMMIT;
