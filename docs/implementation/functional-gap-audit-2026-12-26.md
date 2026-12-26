@@ -34,7 +34,7 @@ The Finance and Logistics components currently expose refresh/search controls on
 - Department-scoped RBAC and assigned-officer queues remain withheld until the role model and data ownership are implemented.
 
 ## Production data correction completed
-The two existing EXITED employee records had deactivated profiles and revoked role assignments but retained ACTIVE MAEL-HQ organisation memberships. A targeted, idempotent migration `20261226102000_reconcile_exited_employee_memberships` reconciled those memberships to REVOKED, using the actor already recorded in each termination event. Verification now shows:
+The two existing EXITED employee records had deactivated profiles and revoked role assignments but retained ACTIVE MAEL-HQ organisation memberships. A targeted, idempotent migration `20261226100431_reconcile_exited_employee_memberships` reconciled those memberships to REVOKED, using the actor already recorded in each termination event. Verification now shows:
 - EXITED: 2 employees, 0 active memberships, 2 revoked memberships.
 - ONBOARDING: 1 employee, 1 active membership, 0 revoked memberships.
 No employee records were deleted and no employee history was removed.
