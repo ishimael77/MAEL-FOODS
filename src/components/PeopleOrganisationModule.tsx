@@ -94,7 +94,13 @@ export default function PeopleModule({ supabase, permissions }: Props) {
   }
 
   async function inviteStaff(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(''); setNotice('');
+    event.preventDefault();
+    const authorisedOrigin = window.location.origin === 'https://ems.maelfoods.com' || window.location.origin === 'http://localhost:5173';
+    if (!authorisedOrigin) {
+      setError('Staff invitations are disabled on preview deployments to protect live employee accounts. Use the authorised EMS domain after the approved release.');
+      return;
+    }
+    setBusy(true); setError(''); setNotice('');
     try {
       const { data: invited, error: inviteError } = await supabase.functions.invoke('invite-staff', { body: { email: invite.email, display_name: invite.display_name, phone_number: invite.phone_number } });
       if (inviteError) throw inviteError;
