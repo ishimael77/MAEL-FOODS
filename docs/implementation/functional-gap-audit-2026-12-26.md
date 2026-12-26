@@ -201,3 +201,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - Added `20261226231000_logistics_dispatch_duplicate_reservation_guard.sql`.
 - The dispatch creation RPC locks the source reservation and refuses to create another READY dispatch against any allocation already referenced by an unposted READY dispatch. This prevents competing dispatch drafts from claiming the same reserved quantity; the existing posting engine remains the final stock-consumption authority.
+
+
+## Logistics UI CI result
+
+- GitHub Actions run `51950853314` for commit `3aac42c91726897474971edf1ff6d0d89a2a70e0` passed: dependency security audit, role-based module access tests, TypeScript validation and Vite production build.
+- The later duplicate-dispatch guard is SQL-only and does not change the frontend build. The newest migration still requires isolated database execution and security validation.
