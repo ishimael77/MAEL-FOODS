@@ -220,3 +220,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - **Critical launch blocker confirmed:** the production database currently has no DoA policy versions and no finance ledger books. Therefore payment submission will be rejected until the Board-approved Finance DoA policy and thresholds are configured, and no ledger posting is available until the Finance ledger book is configured. This is intentional fail-closed behaviour. No payment, approval, transfer or allocation was created during development.
 - New payment permissions are not assigned automatically. Approval actions require the existing governance approval permission plus the correctly scoped active role defined by the Board-approved threshold.
 - These migrations and screens are Stage 2 only. Isolated SQL execution, role-by-role checks, Finance E2E and Board DoA/ledger configuration remain outstanding.
+
+
+## Finance payment UI CI result
+
+- GitHub Actions run `51951801362` for commit `6055a6c5ccec6d2b01349dc7e77f87dae0394084` passed: dependency audit, role-based module access tests, TypeScript validation and Vite production build.
+- The additional Finance DoA threshold guard is SQL-only and does not change the frontend build. Finance SQL migrations have not been executed against an isolated database or production.
