@@ -75,7 +75,7 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('procurement.supplier_bills.create',null) then raise exception 'Supplier bill create permission required' using errcode='42501'; end if;
  if p_supplier_invoice_number is null or btrim(p_supplier_invoice_number)='' or p_invoice_date is null or p_due_date is not null and p_due_date<p_invoice_date then raise exception 'Valid supplier invoice number and dates are required'; end if;
- if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then raise exception 'At least one bill line is required'; end if;
+ if p_lines is null or jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines)=0 then raise exception 'At least one bill line is required'; end if;
  select * into v_po from procurement.purchase_orders where purchase_order_id=p_purchase_order_id and order_status in ('ISSUED','PARTIALLY_RECEIVED','FULLY_RECEIVED') for update;
  if not found then raise exception 'Only issued purchase orders with receipts can be billed'; end if;
  if exists(select 1 from procurement.supplier_bills where supplier_organisation_id=v_po.supplier_organisation_id and lower(supplier_invoice_number)=lower(btrim(p_supplier_invoice_number)) and bill_status<>'VOID') then raise exception 'Supplier invoice number already exists for this supplier'; end if;
@@ -90,7 +90,7 @@ begin
   if not found then raise exception 'Receipt line does not match the purchase order line'; end if;
   v_qty:=(v_line->>'billed_quantity')::numeric;v_price:=(v_line->>'unit_price')::numeric;
   v_discount:=coalesce((v_line->>'discount_amount')::numeric,0);v_tax:=coalesce((v_line->>'tax_amount')::numeric,0);v_freight:=coalesce((v_line->>'freight_amount')::numeric,0);
-  if v_qty<=0 or v_price<0 or v_discount<0 or v_tax<0 or v_freight<0 then raise exception 'Bill line quantities and amounts must be valid non-negative values'; end if;
+  if v_qty is null or v_price is null or v_qty<=0 or v_price<0 or v_discount is null or v_tax is null or v_freight is null or v_discount<0 or v_tax<0 or v_freight<0 then raise exception 'Bill line quantities and amounts must be valid non-negative values'; end if;
   select coalesce(sum(qd.disposition_quantity),0) into v_accepted
   from procurement.quality_inspection_lines qil join procurement.quality_dispositions qd on qd.inspection_line_id=qil.inspection_line_id
   where qil.goods_receipt_line_id=v_gr.goods_receipt_line_id and qd.disposition_type='ACCEPT' and qd.disposition_status in ('AUTHORISED','APPLIED');
