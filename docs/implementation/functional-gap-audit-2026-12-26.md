@@ -17,7 +17,7 @@ These are missing workflows, not TypeScript/build failures:
 
 | Module | What is present | What is still missing |
 |---|---|---|
-| Sales & Customers | Sales workspace read, quotation draft, quotation submit/approve/send actions | Sales-order creation/conversion, customer invoice generation, payment capture/allocation, returns and credit-note UI |
+| Sales & Customers | Sales workspace read, quotation draft, quotation submit/approve/send actions, customer receipt capture | Sales-order creation/conversion, customer invoice generation workflow UI, receipt-to-invoice allocation, returns and credit-note UI |
 | Procurement | Requisitions, purchase-order drafts, submit/issue actions | Supplier quotation evaluation, goods-receipt quality/disposition end-to-end UI, supplier-bill entry/approval/holds, supplier-credit-note and supplier-payment UI |
 | Inventory | Stock view, goods receipt, adjustment requests | Full inspection/quarantine/release controls, reservation review/override UI, cycle count and adjustment approval/posting workflow |
 | Logistics | Dispatch/delivery read views | Dispatch creation and assignment, posting, delivery confirmation, proof-of-delivery capture, failed/partial delivery handling |
@@ -42,3 +42,13 @@ No employee records were deleted and no employee history was removed.
 
 ## Release position
 The current EMS is an integrated foundation with working read workspaces and selected operational flows, but it is **not functionally complete**. The domain still points to the foundation branch. Do not switch production traffic until missing transaction workflows, staff invitation acceptance, role-by-role integration tests, the older migration baseline gap, security settings and business approvals are resolved.
+
+
+## Follow-up implementation — customer receipt capture
+
+- Added a Sales workspace **Record receipt** form, visible only to users with `sales.payments.record`.
+- The form loads enabled currencies from the database, validates a positive amount and supported payment method, and creates a unique receipt/idempotency reference.
+- Added migration `20261226101508_sales_customer_payment_rpc.sql` and applied it to the existing production Supabase project. The browser-facing RPC derives the actor from `auth.uid()`, checks `sales.payments.record`, calls the existing sales subledger function, and grants execution only to `authenticated` (not `anon` or `PUBLIC`).
+- Verified the database function is SECURITY DEFINER with a fixed empty search path, `anon` cannot execute it, `authenticated` can execute it, and an unauthenticated invocation is rejected.
+- The Stage 2 Vercel preview for commit `e19435bd11868f6ba31691fea1a8245fbfddc357` is READY. GitHub Actions run #311 passed dependency security audit, role-based module tests, TypeScript validation and production build.
+- Successful receipt-to-invoice allocation and a full customer receipt test remain unverified because production customer master data is currently empty. No customer receipt or other financial transaction was created during this work.
