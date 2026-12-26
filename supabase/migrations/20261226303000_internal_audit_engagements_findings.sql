@@ -7,6 +7,32 @@ values
 on conflict(permission_code) do update
 set permission_name=excluded.permission_name,permission_description=excluded.permission_description,is_active=true,is_sensitive=true;
 
+-- Role-based access: Internal Audit is independent; Board/MD have read-only oversight.
+-- Operational managers/officers may respond only to findings assigned to their own user.
+insert into identity.role_permissions(role_id,permission_id)
+select r.role_id,p.permission_id
+from identity.roles r
+join identity.permissions p on p.permission_code in ('audit.records.read','audit.records.perform','audit.records.export','audit.findings.verify')
+where r.role_code='INTERNAL_AUDITOR' and r.is_active
+on conflict do nothing;
+
+insert into identity.role_permissions(role_id,permission_id)
+select r.role_id,p.permission_id
+from identity.roles r
+join identity.permissions p on p.permission_code='audit.records.read'
+where r.role_code in ('BOARD_MEMBER','MANAGING_DIRECTOR') and r.is_active
+on conflict do nothing;
+
+insert into identity.role_permissions(role_id,permission_id)
+select r.role_id,p.permission_id
+from identity.roles r
+join identity.permissions p on p.permission_code='audit.findings.respond'
+where r.role_code in ('FINANCE_MANAGER','FINANCE_OFFICER','HR_MANAGER','LOGISTICS_MANAGER','LOGISTICS_OFFICER',
+ 'OPERATIONS_MANAGER','PROCUREMENT_MANAGER','PROCUREMENT_OFFICER','QUALITY_INSPECTOR','SALES_MANAGER',
+ 'SALES_OFFICER','WAREHOUSE_MANAGER','WAREHOUSE_OFFICER','CUSTOMER_SERVICE_OFFICER')
+ and r.is_active
+on conflict do nothing;
+
 create table if not exists governance.internal_audit_engagements(
  internal_audit_engagement_id uuid primary key default gen_random_uuid(),
  engagement_number varchar(40) not null unique,
