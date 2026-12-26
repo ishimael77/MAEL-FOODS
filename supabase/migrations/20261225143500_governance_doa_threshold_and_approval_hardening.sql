@@ -16,9 +16,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS doa_approval_thresholds_band_step_unique
     transaction_type,
     currency_code,
     minimum_amount,
-    (COALESCE(maximum_amount, 99999999999999999999::numeric)),
+    maximum_amount,
     step_number
-  );
+  ) NULLS NOT DISTINCT;
 
 -- A threshold band may intentionally recur at several approval steps (for example,
 -- Finance Manager at step 1 and Managing Director at step 2). Overlap is prohibited
@@ -117,7 +117,7 @@ BEGIN
     transaction_type,
     currency_code,
     minimum_amount,
-    (COALESCE(maximum_amount, 99999999999999999999::numeric)),
+    maximum_amount,
     step_number
   )
   DO UPDATE SET
