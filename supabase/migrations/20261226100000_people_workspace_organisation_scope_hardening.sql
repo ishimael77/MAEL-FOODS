@@ -5,6 +5,15 @@
 
 BEGIN;
 
+-- HR Managers may suspend or terminate employees as part of the controlled
+-- offboarding workflow. Role assignment remains a separate Platform Admin duty.
+INSERT INTO identity.role_permissions(role_id, permission_id)
+SELECT r.role_id, p.permission_id
+FROM identity.roles r
+JOIN identity.permissions p ON p.permission_code = 'identity.users.suspend'
+WHERE r.role_code = 'HR_MANAGER'
+ON CONFLICT DO NOTHING;
+
 CREATE OR REPLACE FUNCTION public.list_people_workspace()
 RETURNS jsonb
 LANGUAGE plpgsql
