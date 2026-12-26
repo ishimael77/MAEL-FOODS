@@ -82,8 +82,24 @@ test('Board Member and Internal Auditor receive only modules supported by their 
   }
 });
 
+test('Internal Audit access is separate and follows audit-specific permissions', () => {
+  const auditor = ['audit.records.read','audit.records.perform','audit.records.export','audit.findings.verify'];
+  assert.equal(canAccessModule('audit', auditor), true);
+  assert.equal(canAccessModule('governance', auditor), false);
+  assert.equal(canAccessModule('finance', auditor), false);
+
+  const board = ['audit.records.read','audit.findings.accept_risk'];
+  assert.equal(canAccessModule('audit', board), true);
+  assert.equal(canAccessModule('governance', board), false);
+
+  const actionOwner = ['audit.findings.respond'];
+  assert.equal(canAccessModule('audit', actionOwner), true);
+  assert.equal(canAccessModule('governance', actionOwner), false);
+  assert.equal(canAccessModule('audit', []), false);
+});
+
 test('No permission grants access to sensitive modules; dashboard is the only universal module', () => {
-  for (const moduleId of ['sales','organisations','catalogue','supplier-pricing','procurement','inventory','logistics','finance','people','governance','reports','documents','settings']) {
+  for (const moduleId of ['sales','organisations','catalogue','supplier-pricing','procurement','inventory','logistics','finance','people','governance','audit','reports','documents','settings']) {
     assert.equal(canAccessModule(moduleId, []), false, moduleId);
   }
   assert.equal(canAccessModule('dashboard', []), true);
