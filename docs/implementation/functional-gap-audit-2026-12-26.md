@@ -80,3 +80,15 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - The browser cannot supply or override the acting user. The server RPC checks `sales.invoices.create`; the underlying engine validates accepted delivery status, prevents duplicate invoicing and enforces sales-order line quantity limits.
 - The button is hidden unless the signed-in user has both invoice-read and invoice-create permissions. Current production role mapping does not assign `sales.invoices.create` to any role, so an authorised role assignment is still required before an employee can use the feature. No role mapping has been guessed.
 - The frontend and RPC migration are committed to the Stage 2 branch only. Vercel preview checks were still pending at the time of this update. No production migration, invoice, customer, delivery or payment record was created. Full browser and database end-to-end testing remains outstanding.
+
+
+## Follow-up implementation — customer returns and credit-note API foundation
+
+- Added `20261226143000_sales_customer_returns_credit_notes_rpc.sql` on the Stage 2 branch.
+- Adds permission codes for return creation/read/physical receipt/inspection and credit-note preparation/issue.
+- Adds a scoped invoice-line lookup that reports previously returned and remaining returnable quantities on an issued, non-voided invoice.
+- Adds authenticated wrappers for creating an idempotent return, recording receipt evidence, inspecting quantities/disposition, preparing a credit note from accepted quantities, and issuing the credit note.
+- The wrappers derive the actor from `auth.uid()`; they do not accept a caller-supplied actor. The existing sales subledger functions continue to enforce quantity limits, valid status transitions, accounting calculations, and maker-checker (the credit-note preparer cannot issue their own note).
+- All six RPCs revoke execution from `PUBLIC` and `anon`; authenticated execution is granted. The new permission codes are not automatically assigned to staff roles. The authorised administrator must assign them according to the approved role matrix before use; no role authority has been guessed.
+- The invoice-line lookup excludes cancelled returns when calculating prior returned quantity.
+- This remains a Stage 2 branch migration. It has not been applied to production. Return/credit-note frontend screens, isolated database migration validation, role-by-role checks and end-to-end testing remain outstanding. No customer return or credit note was created.
