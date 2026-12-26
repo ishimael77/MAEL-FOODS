@@ -104,3 +104,11 @@ test('No permission grants access to sensitive modules; dashboard is the only un
   }
   assert.equal(canAccessModule('dashboard', []), true);
 });
+
+test('Department approvers can open the assigned-approval Governance workspace without broad policy or finance access', () => {
+  const permissions = ['governance.approvals.decide'];
+  assert.equal(canAccessModule('governance', permissions), true);
+  assert.equal(canAccessModule('finance', permissions), false);
+  assert.equal(canAccessModule('procurement', permissions), false);
+  assert.equal(canAccessModule('people', permissions), false);
+});
