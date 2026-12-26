@@ -63,7 +63,7 @@ begin
  if v_request is null then raise exception 'A pending or already-approved request exists for this supplier bill'; end if;
 
  -- Existing submission routine performs the receipt/price/quantity validations.
- perform public.submit_supplier_bill(p_supplier_bill_id);
+ perform procurement.submit_supplier_bill(p_supplier_bill_id,auth.uid());
  insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
  values(p_supplier_bill_id,'SUBMITTED_FOR_DOA_APPROVAL',jsonb_build_object('approval_request_id',v_request,'policy_version_id',v_policy.policy_version_id),auth.uid());
  return v_request;
