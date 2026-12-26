@@ -1,0 +1,43 @@
+# MAEL FOODS EMS — Functional gap audit
+Date: 26 December 2026
+Branch reviewed: `stage2/governance-doa-controls`
+Production database reviewed: `mael-foods-production`
+
+## Verification performed
+- Authenticated transaction tests for the Sales, Procurement, Inventory, Finance, Logistics, Governance, Organisations, Catalogue and Settings workspace read RPCs returned successfully. The transaction was rolled back.
+- Cross-checked 58 unique literal Supabase RPC calls in 16 application modules against the production public function catalogue: no missing RPC names.
+- Verified the production `invite-staff` Edge Function is ACTIVE (version 7). The Platform Administrator currently has both `identity.users.invite` and `hr.employees.create` permissions.
+- Confirmed the live EMS domain `ems.maelfoods.com` is assigned to the `foundation/mael-ems-rebuild` branch. The newer Stage 2 work is a preview and is not yet the live domain build.
+- Confirmed the login page on the foundation branch already contains a working show/hide password control in source.
+- Supabase Auth logs contain Google OAuth callback errors `422: Signups not allowed for this instance` on 25 December, as well as successful Google sign-ins for the existing administrator. Public self-signup is intentionally disabled; invite-first employee account linking still needs an end-to-end staff acceptance test.
+- No invitation audit event was found in the last 24 hours of available Auth audit logs. Therefore invitation email delivery cannot be certified from current logs.
+
+## Confirmed functional gaps in the current frontend
+These are missing workflows, not TypeScript/build failures:
+
+| Module | What is present | What is still missing |
+|---|---|---|
+| Sales & Customers | Sales workspace read, quotation draft, quotation submit/approve/send actions | Sales-order creation/conversion, customer invoice generation, payment capture/allocation, returns and credit-note UI |
+| Procurement | Requisitions, purchase-order drafts, submit/issue actions | Supplier quotation evaluation, goods-receipt quality/disposition end-to-end UI, supplier-bill entry/approval/holds, supplier-credit-note and supplier-payment UI |
+| Inventory | Stock view, goods receipt, adjustment requests | Full inspection/quarantine/release controls, reservation review/override UI, cycle count and adjustment approval/posting workflow |
+| Logistics | Dispatch/delivery read views | Dispatch creation and assignment, posting, delivery confirmation, proof-of-delivery capture, failed/partial delivery handling |
+| Finance | Finance workspace read view | Customer receipts/payments, supplier payments, journal preparation/approval/posting, bank statement import, reconciliation and exception resolution |
+| System Settings | Settings read view | Controlled create/update/approve workflows for tax codes, numbering, payment terms and reference configuration |
+| Reports & Analytics | Read-only cross-module reporting | Export/scheduled report delivery and complete KPI definitions/data coverage |
+
+The Finance and Logistics components currently expose refresh/search controls only. They are not operational transaction workspaces yet. The Settings component is also read-only.
+
+## Business and governance prerequisites
+- Production business master data is not populated: product catalogue 0, customer organisations 0, supplier organisations 0 and warehouses 0 at the time checked.
+- MAEL-HQ organisation status remains PENDING.
+- Active DoA policies: 0; active thresholds: 0; pending approvals: 0. No monetary thresholds have been invented. Board approval is required before controlled approvals can operate.
+- Department-scoped RBAC and assigned-officer queues remain withheld until the role model and data ownership are implemented.
+
+## Production data correction completed
+The two existing EXITED employee records had deactivated profiles and revoked role assignments but retained ACTIVE MAEL-HQ organisation memberships. A targeted, idempotent migration `20261226102000_reconcile_exited_employee_memberships` reconciled those memberships to REVOKED, using the actor already recorded in each termination event. Verification now shows:
+- EXITED: 2 employees, 0 active memberships, 2 revoked memberships.
+- ONBOARDING: 1 employee, 1 active membership, 0 revoked memberships.
+No employee records were deleted and no employee history was removed.
+
+## Release position
+The current EMS is an integrated foundation with working read workspaces and selected operational flows, but it is **not functionally complete**. The domain still points to the foundation branch. Do not switch production traffic until missing transaction workflows, staff invitation acceptance, role-by-role integration tests, the older migration baseline gap, security settings and business approvals are resolved.
