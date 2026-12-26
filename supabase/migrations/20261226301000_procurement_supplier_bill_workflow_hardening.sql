@@ -132,10 +132,43 @@ end;$f$;
 create or replace function public.submit_supplier_bill(p_supplier_bill_id uuid)
 returns void language plpgsql security definer set search_path=''
 as $f$
+declare
+ v_user uuid:=auth.uid();
+ v_bill procurement.supplier_bills%rowtype;
+ v_line record;
+ v_accepted numeric(20,6);
+ v_billed numeric(20,6);
 begin
- if auth.uid() is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('procurement.supplier_bills.submit',null) then raise exception 'Supplier bill submit permission required' using errcode='42501'; end if;
- perform procurement.submit_supplier_bill(p_supplier_bill_id,auth.uid());
+ select * into v_bill from procurement.supplier_bills where supplier_bill_id=p_supplier_bill_id for update;
+ if not found or v_bill.bill_status<>'DRAFT' then raise exception 'Only draft supplier bills can be submitted'; end if;
+ perform 1 from procurement.purchase_orders where purchase_order_id=v_bill.purchase_order_id for update;
+ for v_line in
+  select sbl.supplier_bill_line_id,sbl.goods_receipt_line_id,sbl.purchase_order_line_id,sbl.billed_quantity,sbl.unit_price,pol.unit_price as po_unit_price
+  from procurement.supplier_bill_lines sbl
+  join procurement.purchase_order_lines pol on pol.purchase_order_line_id=sbl.purchase_order_line_id
+  where sbl.supplier_bill_id=p_supplier_bill_id
+  order by sbl.goods_receipt_line_id
+ loop
+  perform 1 from procurement.goods_receipt_lines where goods_receipt_line_id=v_line.goods_receipt_line_id for update;
+  select coalesce(sum(qd.disposition_quantity),0) into v_accepted
+  from procurement.quality_inspection_lines qil
+  join procurement.quality_dispositions qd on qd.inspection_line_id=qil.inspection_line_id
+  where qil.goods_receipt_line_id=v_line.goods_receipt_line_id
+    and qd.disposition_type='ACCEPT' and qd.disposition_status in ('AUTHORISED','APPLIED');
+  select coalesce(sum(sbl.billed_quantity),0) into v_billed
+  from procurement.supplier_bill_lines sbl
+  join procurement.supplier_bills sb on sb.supplier_bill_id=sbl.supplier_bill_id
+  where sbl.goods_receipt_line_id=v_line.goods_receipt_line_id and sb.bill_status<>'VOID';
+  if v_billed>v_accepted then
+   raise exception 'Cumulative billed quantity exceeds accepted quantity for receipt line %',v_line.goods_receipt_line_id;
+  end if;
+  if v_line.unit_price<>v_line.po_unit_price then
+   raise exception 'Supplier bill price must match the approved purchase order price';
+  end if;
+ end loop;
+ perform procurement.submit_supplier_bill(p_supplier_bill_id,v_user);
 end;$f$;
 
 create or replace function public.approve_supplier_bill(p_supplier_bill_id uuid)
