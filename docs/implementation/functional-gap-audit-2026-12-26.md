@@ -258,3 +258,10 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Applying a change preserves the current next-value counter and last-reset timestamp. The apply RPC checks that the original sequence settings still match the proposal snapshot, preventing stale proposals from overwriting newer configuration.
 - Added a Numbering workspace to Settings with sequence register, change requests, approval/rejection and apply actions.
 - No sequence was changed. Sequence permissions are not auto-assigned; SQL migration validation and role mapping remain outstanding.
+
+
+## Numbering integration and CI caveat
+
+- GitHub Actions run `51953281095` for commit `c9017c2d4b40d6414fcbbf8776e8f8323c787553` passed dependency audit, role access tests, TypeScript validation and Vite production build.
+- The production `core.system_sequences` table currently contains zero configured sequences, and no existing frontend code references that table. The new proposal workflow controls sequence settings but is not yet wired into invoice/order/dispatch number generation. Do not treat numbering as complete or change live document numbering until the Board/management approves initial sequence definitions and generation is migrated to the server-side sequence allocator.
+- Payment terms remain absent from the current database schema. Their data model, approval workflow and integration into Sales/Procurement remain outstanding.
