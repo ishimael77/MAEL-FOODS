@@ -184,3 +184,14 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Applying an approved release locks the reservation, each allocation, lot balances and stock scopes; releases only the unconsumed/unreleased remainder; updates lot/scope reserved balances; and records the reason, approver and applier. It does not create or alter physical inventory movements.
 - Added a reservation override register and actions to the Inventory workspace. A request does not change stock; an independent approval is required, then a separate apply action.
 - No reservation or override was created during development. SQL migration execution on an isolated database, role assignment and end-to-end testing remain outstanding.
+
+
+## Follow-up implementation — dispatch and proof of delivery
+
+- Added `20261226230000_logistics_dispatch_delivery_workflows.sql` on Stage 2.
+- Adds permission-scoped dispatch candidates from active reservations and wrappers for creating a READY dispatch, posting it through the inventory movement engine, listing outstanding dispatched quantities, and confirming customer delivery.
+- Dispatch creation is reservation-backed: every dispatch line must belong to the selected reservation, sales order and warehouse, and cannot exceed its remaining unconsumed allocation. Driver name, phone, vehicle registration and planned dispatch time are required.
+- Posting requires both logistics dispatch-post and inventory movement-post permissions. The existing posting engine consumes the reserved stock through a posted inventory movement and records an idempotency key.
+- Delivery confirmation requires the delivery-confirm permission and records accepted, rejected and disputed quantities separately, with rejection/dispute reasons and a proof reference. The server enforces the remaining dispatched quantity and supports partial deliveries.
+- Added Logistics UI for creating dispatches, posting ready dispatches, and confirming delivery.
+- No dispatch or delivery was created during development. SQL migration execution on an isolated database, role mapping and browser E2E remain outstanding.
