@@ -289,3 +289,14 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51954346271` for commit `c5f368f90133ba7478dbe6e81da99b989aef092a` passed dependency audit, role access tests, TypeScript validation and Vite production build.
 - The database conversion migration is SQL-only and still requires isolated database validation.
+
+
+## Procurement — quality control UI integration (Stage 2)
+
+- Added `src/components/ProcurementQualityControl.tsx` and mounted it in the Procurement workspace.
+- The interface uses the existing production RPCs for receipt/inspection workspace reads, inspector selection, inspection submission, independent review, disposition recommendation, separate disposition authorisation, and authorised stock posting.
+- Inspection entry requires accepted + conditional + rejected + quarantined quantities to equal the inspected quantity. The database also enforces that cumulative inspected quantities do not exceed the receipt line.
+- Stock posting is exposed only to users with inventory movement posting permission. The existing database function restricts posting to authorised ACCEPT dispositions, checks the destination is an active saleable location in the original receiving warehouse, enforces separation of duties, and uses an idempotency key. Conditional acceptance remains quarantined pending separately configured controls.
+- No production records were created or changed by this UI work. No migration was applied. Role mappings and end-to-end testing with separate inspector, reviewer, recommender, authoriser and inventory poster accounts remain outstanding.
+- The supplier-bill UI currently calls `list_supplier_bills_workspace`, `list_supplier_bill_candidates`, `create_supplier_bill_draft`, and public `submit_supplier_bill` RPCs. These names were not found in the production public function catalogue during this review; the underlying schema functions for submit/approve/hold exist only in the `procurement` schema. Treat supplier-bill creation/submission/approval as an API integration gap, not as verified functionality. A public authenticated wrapper and complete workspace/candidate/draft APIs must be validated before relying on the bill UI.
+- GitHub Actions validation for commit `b36ff96ba0016122efcb624beb1ff63edd84e3e` was still in progress at the time of this audit update; TypeScript/build outcome is not yet known.
