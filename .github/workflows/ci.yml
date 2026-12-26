@@ -16,6 +16,23 @@ permissions:
   contents: read
 
 jobs:
+  database-migrations:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Start isolated local database
+        run: supabase db start
+      - name: Apply every migration from an empty local database
+        run: supabase db reset --local
+      - name: Stop local Supabase database
+        if: always()
+        run: supabase stop --no-backup
+
   validate:
     runs-on: ubuntu-latest
     steps:
