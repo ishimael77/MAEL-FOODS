@@ -1,5 +1,40 @@
 # MAEL FOODS EMS release readiness
 
+## Current release checkpoint — 26 December 2026
+
+- Current engineering branch: `stage2/governance-doa-controls`.
+- Reviewed commit: `56670e25ef2fd2b14473e963cc691beff5badc5b`.
+- GitHub Actions passed for both push and pull-request validation on this commit: dependency audit threshold, role-based module tests, TypeScript validation and Vite production build.
+- Current Vercel preview: https://mael-foods-a08hkbld7-ishimaelandrew-2329s-projects.vercel.app — READY, preview only.
+- Stable branch preview alias: https://mael-foods-git-stage2-gove-4b21ba-ishimaelandrew-2329s-projects.vercel.app.
+- Stage 1 PRs #4 and #5 and Stage 2 PR #6 remain open drafts; none has been merged.
+- No production deployment or production migration has been performed.
+
+### Latest production data checkpoint (read-only)
+
+- MAEL-HQ organisation: one record, status PENDING.
+- Active memberships: 3; active profiles: 2; active role assignments: 1.
+- Employee records: 2 EXITED and 1 ONBOARDING; no ACTIVE, PROBATION or LEAVE records.
+- Active DoA policies: 0; active DoA thresholds: 0; pending approvals: 0.
+- Product catalogue entries: 0; customer organisations: 0; supplier organisations: 0.
+- The two exited employee records are retained for audit history. The employee directory defaults to current staff (including onboarding) and provides a separate terminated archive; do not delete exited employee records.
+
+### Latest security and performance advisories (read-only)
+
+- 76 authenticated-callable SECURITY DEFINER functions require individual review. The inventory query found empty search_path configuration and visible authentication/authorisation guard patterns in the inspected public functions; this does not replace function-by-function review.
+- Leaked-password protection is disabled and should be enabled before production launch.
+- 195 RLS-enabled tables have no policies. This is an informational advisory requiring grant/access review; do not add broad policies or table grants without checking the intended access model.
+- Performance advisories: 445 unindexed foreign keys and 105 unused indexes. Prioritise by query workload before changing indexes.
+- No database health advisories were returned.
+
+### Release decision
+
+The source build and automated code checks pass, but MAEL FOODS is **not production-ready**. Stage 1 and Stage 2 database migrations have not been tested in an isolated database, authenticated role-by-role acceptance tests are outstanding, and business setup/Board decisions remain incomplete. Keep the existing production application intact.
+
+---
+
+
+
 ## Build and repository
 
 - Repository: ishimael77/MAEL-FOODS
@@ -37,9 +72,9 @@
 
 - Existing Vercel project: mael-foods.
 - Production still points to the existing main-branch deployment; no production cutover has occurred.
-- A READY preview exists for commit df114e2ff9a8cc90605ccf09c2e9512ca0422298.
-- That preview is twelve commits behind the current branch head and does not include the latest document/settings screens. A new latest-commit preview has not been created because the deployment API previously hit the Hobby daily deployment limit.
-- The existing production application must remain intact until a current preview is built, authenticated end-to-end testing passes, and cutover is approved.
+- The current Stage 2 preview is READY for commit 56670e25ef2fd2b14473e963cc691beff5badc5b; see the current release checkpoint above.
+- A READY preview proves the build/deploy completed; it does not prove authenticated workflows or database migrations are correct.
+- The existing production application must remain intact until isolated database tests, authenticated end-to-end tests, business setup, and cutover approval are complete.
 
 ## Operational go-live blockers
 
