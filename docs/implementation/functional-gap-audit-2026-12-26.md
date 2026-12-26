@@ -162,3 +162,15 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - GitHub Actions run `51949851306` for commit `159c1ae7c4cd73d558ac55d802cbdc31b5262cf2` passed: dependency audit, role access tests, TypeScript validation and Vite production build all succeeded.
 - Remaining inventory work: reservation release/override workflow with auditable independent authorisation; cycle-count sessions; and a properly authorised adjustment approval/posting workflow. The database currently has no cycle-count tables or adjustment decision/posting RPC. We will not expose direct stock changes or invent DoA thresholds to fill this gap.
 - Vercel deployments remain rate-limited on the free account; the successful GitHub Actions build is separate from Vercel deployment verification.
+
+
+## Follow-up implementation — inventory cycle counts
+
+- Added `20261226210000_inventory_cycle_count_workflow.sql` on Stage 2.
+- Introduced cycle-count session and line tables with restricted direct access and permission-gated RPCs.
+- Warehouse staff with cycle-count permissions can select stock scopes, start a count session, record physical quantities and submit a completed count.
+- The system snapshots on-hand quantity when the session starts. Submission compares the current on-hand balance with the snapshot and refuses to proceed if stock moved during the count; this forces a recount rather than silently posting a stale variance.
+- Variances are converted into ordinary pending inventory adjustment requests with a cycle-count reference. Matching lines are marked as matched. The count workflow itself never changes stock balances.
+- Submission requires both cycle-count create and stock-adjust permissions. Resulting adjustment requests still need an independent approval and controlled inventory posting; no direct approval/posting shortcut or monetary threshold was added.
+- Added cycle-count screens to the Inventory workspace: warehouse selection, scope selection, count entry, session register and submission.
+- No physical count or adjustment request was created during development. SQL migration execution on an isolated database, role assignment, and E2E testing remain outstanding.
