@@ -1,5 +1,14 @@
 begin;
 
+-- Finance Manager may initiate a reversal request. Approval and posting
+-- remain separate permissions held by distinct roles.
+insert into identity.role_permissions(role_id,permission_id)
+select r.role_id,p.permission_id
+from identity.roles r
+join identity.permissions p on p.permission_code='finance.journals.reverse' and p.is_active
+where r.role_code='FINANCE_MANAGER' and r.is_active
+on conflict do nothing;
+
 create or replace function public.list_finance_journal_detail(p_journal_id uuid)
 returns jsonb language plpgsql stable security definer set search_path=''
 as $f$
