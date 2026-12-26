@@ -22,6 +22,7 @@ as $function$
  )
  select distinct p.permission_code,r.role_code
  from identity.user_roles ur
+ join identity.profiles profile on profile.user_id=ur.user_id and profile.profile_status='ACTIVE'
  join identity.roles r on r.role_id=ur.role_id
  join identity.role_permissions rp on rp.role_id=r.role_id
  join identity.permissions p on p.permission_id=rp.permission_id
