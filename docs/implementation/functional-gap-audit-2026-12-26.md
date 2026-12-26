@@ -17,7 +17,7 @@ These are missing workflows, not TypeScript/build failures:
 
 | Module | What is present | What is still missing |
 |---|---|---|
-| Sales & Customers | Sales workspace read, quotation draft, quotation submit/approve/send actions, customer receipt capture | Sales-order creation/conversion, customer invoice generation workflow UI, receipt-to-invoice allocation, returns and credit-note UI |
+| Sales & Customers | Sales workspace read, quotation draft, quotation submit/approve/send actions, customer receipt capture and permission-controlled receipt-to-invoice allocation | Sales-order creation/conversion, customer invoice generation workflow UI, returns and credit-note UI |
 | Procurement | Requisitions, purchase-order drafts, submit/issue actions | Supplier quotation evaluation, goods-receipt quality/disposition end-to-end UI, supplier-bill entry/approval/holds, supplier-credit-note and supplier-payment UI |
 | Inventory | Stock view, goods receipt, adjustment requests | Full inspection/quarantine/release controls, reservation review/override UI, cycle count and adjustment approval/posting workflow |
 | Logistics | Dispatch/delivery read views | Dispatch creation and assignment, posting, delivery confirmation, proof-of-delivery capture, failed/partial delivery handling |
@@ -52,3 +52,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Verified the database function is SECURITY DEFINER with a fixed empty search path, `anon` cannot execute it, `authenticated` can execute it, and an unauthenticated invocation is rejected.
 - The Stage 2 Vercel preview for commit `e19435bd11868f6ba31691fea1a8245fbfddc357` is READY. GitHub Actions run #311 passed dependency security audit, role-based module tests, TypeScript validation and production build.
 - Successful receipt-to-invoice allocation and a full customer receipt test remain unverified because production customer master data is currently empty. No customer receipt or other financial transaction was created during this work.
+
+
+## Follow-up implementation — customer receipt allocation
+
+- Added `public.allocate_customer_payment`, a browser-facing RPC that derives the actor from `auth.uid()`, requires `sales.payments.allocate`, and delegates to the existing subledger allocation function. It is executable by authenticated users only; `anon` and `PUBLIC` are revoked.
+- Added `public.list_customer_payment_allocation_invoices`, which returns only issued, non-voided invoices with a positive outstanding balance for the selected receipt's customer and currency. It requires both payment-read and allocation permissions.
+- Added the Sales workspace allocation action for Finance Manager and Finance Officer roles. It reloads eligible invoices from the server and submits the selected amount through the permission-checked RPC. The database enforces customer/currency matching and prevents over-allocation.
+- Migration `20261226113000_sales_customer_payment_allocation_rpc` is committed and applied to the production Supabase project. Post-apply verification confirms both functions are SECURITY DEFINER with an empty search path, executable by `authenticated`, and not executable by `anon`.
+- The new frontend commit is `c5378dc30b48689c47e376749a35569f4777cdea`. GitHub Actions validation completed successfully and the MAEL FOODS Vercel preview deployment completed successfully. No payment or invoice was created or allocated during validation.
+- End-to-end allocation against a real invoice remains untested because production customer and invoice master data is empty. The allocation workflow is not yet available on the live EMS domain until the reviewed Stage 2 branch is released through the approved cutover process.
