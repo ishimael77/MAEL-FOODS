@@ -114,3 +114,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - An `AWARD` recommendation is advisory only. It does not award the supplier, create a PO, or bypass purchase-order approval and issuance.
 - The new permissions are not assigned automatically. The authorised administrator must map them to approved roles.
 - Stage 2 branch only. Migration not applied to production. No supplier quotations or evaluations were created. Isolated SQL validation, CI/build, role checks and browser E2E remain outstanding.
+
+
+## Follow-up implementation — goods receipt capture
+
+- Added `20261226160000_procurement_goods_receipt_candidates_rpc.sql` on Stage 2.
+- Added a permission-scoped lookup for approved/issued/partially received purchase orders, outstanding PO-line quantities, active warehouses and active storage locations.
+- Added a Procurement goods-receipt form that captures actual received quantities, supplier batch and internal lot references, manufacture/expiry dates, packaging condition, delivery references and receiving notes.
+- The form calls the existing `create_goods_receipt` RPC with an idempotency key. The server verifies PO status, warehouse/location compatibility, line ownership, outstanding quantities and date validity.
+- The receipt message makes clear that received goods are not available stock. They remain pending quality inspection; only independently reviewed and authorised quality disposition followed by controlled inventory posting can release eligible stock.
+- No receiving warehouse, storage location or supplier receipt data has been created. Production master data is still empty. New lookup RPC and UI are Stage 2 only; isolated DB validation, role checks and browser E2E remain outstanding.
