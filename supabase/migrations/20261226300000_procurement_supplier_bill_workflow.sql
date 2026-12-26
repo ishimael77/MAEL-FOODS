@@ -85,12 +85,12 @@ begin
    join procurement.supplier_bills sb on sb.supplier_bill_id=bl.supplier_bill_id
    where bl.goods_receipt_line_id=v_grl.goods_receipt_line_id and sb.bill_status<>'VOID';
   v_qty:=(v_line->>'billed_quantity')::numeric;v_price:=(v_line->>'unit_price')::numeric;
-  v_discount:=coalesce((v_line->>'discount_amount')::numeric,0);v_tax:=coalesce((v_line->>'tax_amount')::numeric,0);v_freight:=coalesce((v_line->>'freight_amount')::numeric,0);
+  v_discount:=round(coalesce((v_line->>'discount_amount')::numeric,0),4);v_tax:=round(coalesce((v_line->>'tax_amount')::numeric,0),4);v_freight:=round(coalesce((v_line->>'freight_amount')::numeric,0),4);
   if v_qty is null or v_qty<=0 or v_qty>v_accepted-v_billed then raise exception 'Billed quantity exceeds accepted uninvoiced goods receipt quantity'; end if;
   if v_price is null or v_price<>v_pol.unit_price then raise exception 'Supplier invoice unit price differs from approved purchase order price; use the approved price variance workflow'; end if;
   if v_discount<0 or v_discount>v_qty*v_price or v_tax<0 or v_freight<0 then raise exception 'Supplier bill discount, tax or freight amount is invalid'; end if;
   v_total:=round(v_qty*v_price-v_discount+v_tax+v_freight,4);
-  v_subtotal:=v_subtotal+v_qty*v_price;v_discount_total:=v_discount_total+v_discount;v_tax_total:=v_tax_total+v_tax;v_freight_total:=v_freight_total+v_freight;
+  v_subtotal:=v_subtotal+round(v_qty*v_price,4);v_discount_total:=v_discount_total+v_discount;v_tax_total:=v_tax_total+v_tax;v_freight_total:=v_freight_total+v_freight;
   v_line_no:=v_line_no+1;
  end loop;
  v_number:='BILL-'||to_char(clock_timestamp(),'YYYYMMDD')||'-'||upper(substr(replace(v_id::text,'-',''),1,8));
