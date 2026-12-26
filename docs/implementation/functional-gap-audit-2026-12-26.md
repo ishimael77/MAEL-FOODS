@@ -124,3 +124,21 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - The form calls the existing `create_goods_receipt` RPC with an idempotency key. The server verifies PO status, warehouse/location compatibility, line ownership, outstanding quantities and date validity.
 - The receipt message makes clear that received goods are not available stock. They remain pending quality inspection; only independently reviewed and authorised quality disposition followed by controlled inventory posting can release eligible stock.
 - No receiving warehouse, storage location or supplier receipt data has been created. Production master data is still empty. New lookup RPC and UI are Stage 2 only; isolated DB validation, role checks and browser E2E remain outstanding.
+
+
+## Follow-up implementation — receipt completion status and supplier bills
+
+- Added `20261226170000_procurement_receipt_quality_completion_status.sql`. It fixes a lifecycle gap in the existing database: receipt headers remained `RECEIVED` after quality disposition, while supplier-bill line validation required a completed receipt status. The new internal status synchroniser marks a receipt bill-eligible only after the full received quantity has been inspected, independently reviewed and fully disposition-authorised. It does not post stock.
+- The public disposition authorisation RPC now refreshes the receipt completion status after the independent decision. Stock release remains a separate action through the existing inventory posting function.
+- Added `20261226180000_procurement_supplier_bill_workflow_rpc.sql`: authenticated draft creation from matching PO and accepted receipt lines, server-side submit checks, documented bill holds and reasoned hold releases, plus a permission-scoped bill register. Approval is deliberately not exposed through a new shortcut because the existing internal approval function does not itself enforce the organisation's Delegation of Authority thresholds. Supplier bill approval must be wired to the central DoA engine first.
+- Added `20261226190000_procurement_supplier_bill_candidates_rpc.sql` to return only accepted, authorised receipt quantities that have not already been billed.
+- Added Procurement UI for supplier invoice capture, accepted quantity matching, PO-price matching, submission, and bill holds/releases. The bill form cannot override PO unit price; price variances require an approved PO amendment.
+- New submit/hold permissions are not auto-assigned to staff roles. No monetary thresholds or approval roles have been invented.
+- These migrations and screens are Stage 2 only. No production migration or supplier bill has been created. Full SQL migration execution on an isolated database, DoA approval wiring, role assignment and browser E2E remain outstanding.
+
+## CI correction and verification
+
+- The CI run for commit `88915357d559af2e7320c99ebd7ed3617d0e1c51` initially found a TypeScript inference error in the Sales invoice order selector. The selector was corrected with an explicit typed map.
+- GitHub Actions run `51948990267` then completed successfully: dependency audit passed with zero reported vulnerabilities, role-based module access tests passed (5/5), TypeScript validation passed, and the Vite production build passed.
+- This successful CI result predates the subsequent supplier-bill and receipt-status code additions. Those newer changes still require a fresh CI run before they can be considered build-verified.
+- Vercel deployments remain rate-limited on the free account; this does not change the separate GitHub Actions result.
