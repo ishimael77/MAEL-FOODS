@@ -47,7 +47,9 @@ Run in an isolated non-production database with disposable test users and test r
 | Submitter attempts to approve the policy | Denied |
 | Board approver attempts to approve their own proposal | Denied |
 | Board approver attempts to activate the version they approved | Denied |
-| Threshold bands overlap within the same transaction, currency and step | Rejected |
+| A second, distinct non-overlapping amount band is configured at the same step | Accepted |
+| Two amount bands overlap within the same transaction, currency and step | Rejected |
+| The same amount band is saved again at the same step | Existing band updated, not duplicated |
 | Same amount band is configured for step 1 and step 2 | Accepted |
 | A configured amount band begins at step 2 or skips a step | Policy activation rejected |
 | Required approver count exceeds active, correctly scoped role holders | Policy activation rejected |
