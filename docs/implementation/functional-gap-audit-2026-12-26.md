@@ -385,3 +385,20 @@ The following updates supersede earlier notes above where they describe missing 
 - Finance still needs full journal preparation/approval/posting and bank-statement import/reconciliation UI; Settings reference data, payment terms, complete reporting and end-to-end operational workflows also require further implementation and acceptance tests.
 - Supplier bill, supplier payment, internal audit and other newly added Stage 2 migrations still require isolated non-production runtime tests with disposable roles and records. Frontend CI does not substitute for these database acceptance tests.
 - Do not apply these migrations, merge the PR, create business transactions, or move the live domain until the dependency chain, isolated database tests, authorised role/policy setup and full release acceptance have passed.
+
+
+## Finance — general-ledger journal lifecycle (Stage 2)
+
+- Added `20261226309000_finance_journal_lifecycle_rpc.sql` with MAEL-HQ-scoped authenticated wrappers for journal detail, submit, approve, post and reversal creation.
+- The Finance workspace now opens a journal review panel with account-level debit/credit lines, source currency, exchange rate, functional currency totals and workflow actors.
+- Draft journals can be submitted only by users with journal-preparation authority. Submitted journals require a separate approver and a documented reason. Posting is a separate permission and delegates to the existing posting routine, which enforces balanced lines and an open fiscal period.
+- Reversals can only be initiated for posted journals. They create a separate reversal draft; the original posted journal is not edited. The Finance Manager role receives only the permission to initiate a reversal request; approval and posting remain separate duties.
+- The public RPCs deny anonymous execution and derive the actor from `auth.uid()`. Journal IDs are checked against the MAEL-HQ ledger before any lifecycle action.
+- SQL migration and privilege/role-mapping assertions passed inside a transaction and were rolled back. No journal was created, approved, posted or reversed.
+- GitHub Actions run `51968817912` (run #632) was triggered for the journal lifecycle UI and must pass before this change is release-ready.
+
+### Remaining Finance gaps
+
+- The new UI manages existing subledger-generated journal drafts and their lifecycle. A manual journal line-entry form and full chart-of-accounts/fiscal-period administration are still outstanding.
+- Bank statement import, matching, exception resolution and reconciliation approval UI remain outstanding. The existing database controls are present, but the frontend is still a read register.
+- These workflows require isolated end-to-end tests with distinct preparer, approver and poster accounts. Do not apply the migration or post live journals during development.
