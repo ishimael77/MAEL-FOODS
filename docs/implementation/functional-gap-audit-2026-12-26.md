@@ -249,3 +249,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51952856109` for commit `8c6d47858fdf18b4a7bd78a32802c11b9ec9bf0e` passed: dependency security audit, role-based module access tests, TypeScript validation and Vite production build.
 - The SQL migrations themselves are not executed by this CI workflow; database validation remains separate.
+
+
+## System Settings — document numbering change control
+
+- Added `20261226260000_system_sequence_change_workflow.sql`.
+- Adds a proposal/independent approval/separate application lifecycle for document sequence prefix, digit width and reset policy.
+- Applying a change preserves the current next-value counter and last-reset timestamp. The apply RPC checks that the original sequence settings still match the proposal snapshot, preventing stale proposals from overwriting newer configuration.
+- Added a Numbering workspace to Settings with sequence register, change requests, approval/rejection and apply actions.
+- No sequence was changed. Sequence permissions are not auto-assigned; SQL migration validation and role mapping remain outstanding.
