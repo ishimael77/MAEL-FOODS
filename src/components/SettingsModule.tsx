@@ -12,6 +12,7 @@ export default function SettingsModule({supabase,permissions}:Props){
   if(canTaxRead){const t=await supabase.rpc('list_tax_configuration_requests');if(t.error)setError(v=>v||t.error.message);else setTaxRequests(t.data||[])}
   setLoading(false)},[supabase,canRead,canTaxRead]);
  useEffect(()=>{if(canRead||canTaxRead)void load();else setLoading(false)},[canRead,canTaxRead,load]);
+ useEffect(()=>{if(!canRead&&canTaxRead)setTab('tax')},[canRead,canTaxRead]);
  const tabs=[...(canRead?[['currencies','Currencies'],['units','Units'],['locations','Locations']]:[]),...(canRead||canTaxRead||canTaxPropose||canTaxApprove||canTaxApply?[['tax','Tax configuration']]:[])];
  if(!canRead&&!canTaxRead&&!canTaxPropose&&!canTaxApprove&&!canTaxApply)return <div className="rounded-xl border bg-white p-6 text-sm text-red-700">Access denied: system settings read permission is required.</div>;
  async function createTaxRequest(e:FormEvent<HTMLFormElement>){
