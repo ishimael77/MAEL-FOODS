@@ -40,9 +40,12 @@ begin
 
  insert into governance.approval_requests(transaction_type,transaction_id,amount,currency_code,policy_version_id,requested_by,request_status,current_step)
  values('SUPPLIER_BILL',p_supplier_bill_id,v_bill.bill_total,v_bill.currency_code,v_policy.policy_version_id,auth.uid(),'PENDING',1)
- on conflict(transaction_type,transaction_id) do nothing
+ on conflict(transaction_type,transaction_id) do update
+ set amount=excluded.amount,currency_code=excluded.currency_code,policy_version_id=excluded.policy_version_id,
+     requested_by=excluded.requested_by,request_status='PENDING',current_step=1,updated_at=now()
+ where governance.approval_requests.request_status in ('REJECTED','CANCELLED')
  returning approval_request_id into v_request;
- if v_request is null then raise exception 'An approval request already exists for this supplier bill. Rejected bills must be recreated as a new draft.'; end if;
+ if v_request is null then raise exception 'A pending or already-approved request exists for this supplier bill'; end if;
 
  -- Existing submission routine performs the receipt/price/quantity validations.
  perform public.submit_supplier_bill(p_supplier_bill_id);
