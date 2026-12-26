@@ -19,15 +19,15 @@ begin
  if not exists(select 1 from sales.customer_invoices i where i.customer_invoice_id=p_customer_invoice_id and i.invoice_status='ISSUED' and i.voided_at is null) then raise exception 'Returns require an issued, non-voided customer invoice'; end if;
  return query
  select il.customer_invoice_line_id,il.line_number,il.description_snapshot,il.invoiced_quantity,
- coalesce(sum(case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end),0)::numeric,
- greatest(il.invoiced_quantity-coalesce(sum(case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end),0),0)::numeric,
+ coalesce(sum(case when cr.customer_return_id is not null then case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end else 0 end),0)::numeric,
+ greatest(il.invoiced_quantity-coalesce(sum(case when cr.customer_return_id is not null then case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end else 0 end),0),0)::numeric,
  il.unit_id,il.unit_price,i.currency_code
  from sales.customer_invoice_lines il join sales.customer_invoices i on i.customer_invoice_id=il.customer_invoice_id
  left join sales.customer_return_lines rl on rl.customer_invoice_line_id=il.customer_invoice_line_id
  left join sales.customer_returns cr on cr.customer_return_id=rl.customer_return_id and cr.return_status<>'CANCELLED'
  where il.customer_invoice_id=p_customer_invoice_id
  group by il.customer_invoice_line_id,il.line_number,il.description_snapshot,il.invoiced_quantity,il.unit_id,il.unit_price,i.currency_code
- having il.invoiced_quantity>coalesce(sum(case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end),0)
+ having il.invoiced_quantity>coalesce(sum(case when cr.customer_return_id is not null then case when rl.inspected_at is null then rl.requested_quantity else rl.accepted_quantity end else 0 end),0)
  order by il.line_number;
 end;$function$;
 
@@ -88,4 +88,57 @@ grant execute on function public.receive_customer_return(uuid,text) to authentic
 grant execute on function public.inspect_customer_return_line(uuid,numeric,numeric,varchar,text) to authenticated;
 grant execute on function public.create_customer_credit_note_from_return(uuid,varchar,date) to authenticated;
 grant execute on function public.issue_customer_credit_note(uuid) to authenticated;
+
+create or replace function public.list_customer_returns_workspace()
+returns jsonb language plpgsql stable security definer set search_path=''
+as $function$
+declare v_result jsonb;
+begin
+ if auth.uid() is null then raise exception 'Authentication is required' using errcode='42501'; end if;
+ if not public.has_permission('sales.returns.read',null) then raise exception 'You do not have permission to view customer returns' using errcode='42501'; end if;
+ select jsonb_build_object(
+  'returns',coalesce((
+   select jsonb_agg(jsonb_build_object(
+    'customer_return_id',r.customer_return_id,'return_number',r.return_number,
+    'customer_invoice_id',r.customer_invoice_id,'invoice_number',i.invoice_number,
+    'customer_name',coalesce(o.trading_name,o.legal_name),
+    'return_date',r.return_date,'return_reason',r.return_reason,'return_status',r.return_status,
+    'created_at',r.created_at,'received_at',r.received_at,
+    'lines',coalesce((select jsonb_agg(jsonb_build_object(
+      'customer_return_line_id',rl.customer_return_line_id,
+      'customer_invoice_line_id',rl.customer_invoice_line_id,
+      'line_number',rl.line_number,'description_snapshot',il.description_snapshot,
+      'requested_quantity',rl.requested_quantity,'accepted_quantity',rl.accepted_quantity,
+      'rejected_quantity',rl.rejected_quantity,'inventory_disposition',rl.inventory_disposition,
+      'inspection_notes',rl.inspection_notes,'inspected_at',rl.inspected_at
+    ) order by rl.line_number) from sales.customer_return_lines rl
+      join sales.customer_invoice_lines il on il.customer_invoice_line_id=rl.customer_invoice_line_id
+      where rl.customer_return_id=r.customer_return_id),'[]'::jsonb)
+   ) order by r.created_at desc)
+   from sales.customer_returns r
+   join sales.customer_invoices i on i.customer_invoice_id=r.customer_invoice_id
+   join org.organisations o on o.organisation_id=i.organisation_id
+  ),'[]'::jsonb),
+  'credit_notes',coalesce((
+   select jsonb_agg(jsonb_build_object(
+    'customer_credit_note_id',cn.customer_credit_note_id,
+    'credit_note_number',cn.credit_note_number,'customer_return_id',cn.customer_return_id,
+    'return_number',r.return_number,'customer_invoice_id',cn.customer_invoice_id,
+    'invoice_number',i.invoice_number,'customer_name',coalesce(o.trading_name,o.legal_name),
+    'currency_code',cn.currency_code,'credit_note_date',cn.credit_note_date,
+    'grand_total',cn.grand_total,'credit_note_status',cn.credit_note_status,
+    'created_by',cn.created_by,'issued_by',cn.issued_by,'created_at',cn.created_at
+   ) order by cn.created_at desc)
+   from sales.customer_credit_notes cn
+   join sales.customer_returns r on r.customer_return_id=cn.customer_return_id
+   join sales.customer_invoices i on i.customer_invoice_id=cn.customer_invoice_id
+   join org.organisations o on o.organisation_id=cn.organisation_id
+  ),'[]'::jsonb)
+ ) into v_result;
+ return v_result;
+end;$function$;
+revoke all on function public.list_customer_returns_workspace() from public,anon;
+grant execute on function public.list_customer_returns_workspace() to authenticated;
+comment on function public.list_customer_returns_workspace() is 'Permission-scoped customer returns and credit note workspace; requires sales.returns.read.';
+
 commit;
