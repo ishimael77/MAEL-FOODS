@@ -283,3 +283,9 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - The RPC requires an active customer organisation, rejects duplicate conversion and marks the source quotation CONVERTED only after the draft order is created.
 - Added a Sales UI action for authorised order creators to create the draft from a sent quotation.
 - This is not order confirmation: credit status remains NOT_CHECKED, no stock reservation is created, and no fulfilment is triggered. A credit-controlled order confirmation/approval workflow remains outstanding.
+
+
+## Sales order conversion UI CI result
+
+- GitHub Actions run `51954346271` for commit `c5f368f90133ba7478dbe6e81da99b989aef092a` passed dependency audit, role access tests, TypeScript validation and Vite production build.
+- The database conversion migration is SQL-only and still requires isolated database validation.
