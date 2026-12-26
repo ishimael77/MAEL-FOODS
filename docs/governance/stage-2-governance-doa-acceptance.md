@@ -65,6 +65,35 @@ Run in an isolated non-production database with disposable test users and test r
 | Approval is rejected | Request is rejected and purchase order returns to draft for correction |
 | Every decision is inspected in the audit register | Actor, step, decision, reason and timestamp are present |
 
+## HR, identity and organisation-scope regression tests
+
+These tests accompany migration `20261226100000_people_workspace_organisation_scope_hardening.sql`.
+They must be executed with disposable authenticated identities in an isolated database.
+
+| Test | Expected result |
+|---|---|
+| Unauthenticated caller requests the People workspace | Denied |
+| MAEL-HQ HR Manager requests People workspace | Only active MAEL-HQ members and MAEL-HQ employee archive records returned |
+| User with access to another organisation but no MAEL-HQ membership requests People workspace | Denied |
+| MAEL-HQ HR Manager inspects role assignments | Only MAEL-HQ organisation roles and system-scope assignments are returned |
+| HR Manager tries to create an employee for a non-member or deactivated profile | Denied |
+| HR Manager tries to mark an employee EXITED or SUSPENDED through the ordinary employee editor | Denied; controlled offboarding workflow required |
+| HR Manager creates or edits an employee record for an active MAEL-HQ member | Accepted and employee event recorded |
+| HR Manager sets a manager who is not a current employee | Denied |
+| HR Manager assigns a department head who is not an active MAEL-HQ member | Denied |
+| HR Manager configures a reporting position in another department | Denied |
+| HR Manager suspends an employee | Profile and staff access suspended, membership suspended, sessions invalidated |
+| HR Manager reactivates a suspended employee | Profile and staff access restored, membership active, existing role grants remain |
+| HR Manager terminates an employee | Employment EXITED, profile deactivated, staff access revoked, roles revoked, membership REVOKED, sessions deleted, event recorded |
+| Terminated employee is viewed in the HR archive | Historical employee record remains visible to authorised HR users |
+| Terminated employee attempts to sign in or call a protected RPC | Denied |
+| HR Manager attempts to assign a role | Denied; role assignment remains restricted to an authorised Platform Administrator |
+| Platform Administrator assigns an organisation role to a non-member | Denied |
+| Platform Administrator attempts to assign a role with permissions they do not hold | Denied |
+| User attempts to revoke a role outside MAEL-HQ scope | Denied |
+
+The current role catalogue does not contain a distinct `DEPARTMENT_MANAGER` role. Department-head data is not a substitute for a complete department-scoped RBAC model. Department-manager record-level access must remain withheld until the role and backend scope controls are separately implemented and tested.
+
 ## Release gates and open decisions
 
 - The Board must approve the actual monetary limits and reserved-matter schedule. Engineering must not invent these values.
