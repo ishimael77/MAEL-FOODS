@@ -351,3 +351,36 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Adds permission-scoped supplier bill register, submit and independent approval wrappers, and hold/release wrappers. Bill balance calculations include payments, supplier credit notes, advances and active holds.
 - The Procurement UI already contained bill creation, approval and hold forms; the missing server RPCs are now added on Stage 2.
 - These SQL changes have not been executed against an isolated database or production. Supplier bill permissions still require role mapping, and price variance approval remains outstanding.
+
+
+## Stage 2 integration update — 26 December 2026
+
+The following updates supersede earlier notes above where they describe missing supplier-bill wrappers or a purchase-order-only Governance approval screen:
+
+- Added `20261226305000_procurement_supplier_bill_doa_approval.sql`. Supplier bill submission now requires an active `PROCUREMENT_DOA` policy and a complete matching `SUPPLIER_BILL` approval chain for the bill amount and currency. Decisions require the configured active approver role, correct MAEL-HQ/system scope, a reason, maker-checker separation and distinct approvers across steps. Rejected bills are voided with an audit event; corrections must be entered as a new draft.
+- Added `20261226306000_procurement_supplier_bill_doa_read_model.sql`. The supplier bill register now includes its approval request, status and current step.
+- Added `20261226307000_finance_supplier_payment_settlement_reference.sql`. Supplier payment execution now requires a settlement reference (bank transaction ID, cash receipt or mobile-money transaction reference) and an approved payment. The previous reference-free public mark-paid endpoint is disabled. The finance workspace exposes the settlement reference.
+- Governance threshold setup now explicitly supports `PURCHASE_ORDER`, `SUPPLIER_BILL` and `SUPPLIER_PAYMENT`. The central Governance approval register routes each supported transaction to its own server-side decision RPC.
+- Added `20261226308000_governance_assigned_approval_visibility.sql`. Users with decision permission but without broad approval-read permission see only pending approvals assigned to their active, correctly scoped role, plus the history of requests they have acted on. Users with the separate broad approval-read permission retain the full register.
+- Governance UI readiness checks are not called for approver-only users; this avoids requiring policy-management permissions merely to process an assigned approval.
+- Added a module-access regression test proving a decision-only user can open Governance but does not thereby gain Finance, Procurement or HR access.
+- Fixed the supplier-bill submission wrapper to call the actual secured `procurement.submit_supplier_bill(uuid, uuid)` routine. The earlier public RPC name was not a production function and is no longer used by the updated UI.
+
+### Verification and release status for this update
+
+- Migrations `20261226305000` through `20261226308000` were applied inside a single SQL transaction against the current production schema for DDL, privilege and reference validation; the transaction was rolled back. No business rows, roles, policies, approvals or payments were created or changed.
+- The SQL dry run confirmed authenticated execution grants and denied anonymous execution for the new supplier-bill, payment-settlement and Governance RPCs.
+- GitHub Actions run `51967791518` was triggered for the Governance assigned-approval visibility update; the final result must be checked before release.
+- These Stage 2 migrations are not recorded in the production migration history and have not been applied to production. The live EMS domain remains on its existing production branch. The Stage 2 PR remains a draft and depends on the Stage 1 branch/PR chain.
+
+### Remaining release blockers (not engineering defaults)
+
+- No active `PROCUREMENT_DOA` or `FINANCE_DOA` policy and no approval thresholds were present in production at the last check. The Board must approve actual monetary limits, roles and reserved matters; no amounts or role assignments have been invented.
+- Employee role assignments, Board appointments and independent approval-role holders must be completed by an authorised administrator.
+- Department-level record ownership/scope remains incomplete; broad department data access must stay withheld until task ownership and row-level controls are implemented.
+- The clean-database migration baseline still has the documented dependency-order issue around `20261222060931_sales_pricing_quotations_orders`; production-applied history and repository source need a verified baseline reconciliation before a clean reset can be certified.
+- Invitation email delivery and invite-first Google OAuth account linking still require an end-to-end test with a real invited employee. Public self-signup must remain disabled.
+- Leaked-password protection must be enabled before launch.
+- Finance still needs full journal preparation/approval/posting and bank-statement import/reconciliation UI; Settings reference data, payment terms, complete reporting and end-to-end operational workflows also require further implementation and acceptance tests.
+- Supplier bill, supplier payment, internal audit and other newly added Stage 2 migrations still require isolated non-production runtime tests with disposable roles and records. Frontend CI does not substitute for these database acceptance tests.
+- Do not apply these migrations, merge the PR, create business transactions, or move the live domain until the dependency chain, isolated database tests, authorised role/policy setup and full release acceptance have passed.
