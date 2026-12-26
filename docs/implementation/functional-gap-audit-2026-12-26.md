@@ -413,3 +413,4 @@ The following updates supersede earlier notes above where they describe missing 
 - GitHub Actions run for commit `d11cb0a46bd35bb717e856f0a3540a3a4f865ce1` passed the dependency audit, role-based module tests, TypeScript validation and Vite production build.
 - This remains on the Stage 2 branch. It has not been applied to production or deployed to `ems.maelfoods.com`.
 - Bank statement import, transaction matching, exception resolution and reconciliation approval still need their frontend/API integration. The existing database tables and service-only reconciliation engine are not yet exposed as safe employee workflows.
+- The Vercel preview check for the manual-journal UI commit was blocked by the account deployment-rate limit (`api-deployments-free-per-day`). The GitHub Actions build passed, but this UI commit has not been deployed to a preview for browser verification.
