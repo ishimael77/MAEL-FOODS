@@ -7,8 +7,8 @@ begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('procurement.supplier_bills.submit',null) then raise exception 'You do not have permission to submit supplier bills' using errcode='42501'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_supplier_bill_id::text,0));
- if not exists(select 1 from procurement.supplier_bills b where b.supplier_bill_id=p_supplier_bill_id and b.bill_status='DRAFT' and b.created_by<>v_user) then
-  raise exception 'Only another officer may submit a draft supplier bill for independent approval';
+ if not exists(select 1 from procurement.supplier_bills b where b.supplier_bill_id=p_supplier_bill_id and b.bill_status='DRAFT') then
+  raise exception 'Only a draft supplier bill may be submitted';
  end if;
  for v_line in
   select l.goods_receipt_line_id,l.billed_quantity
@@ -35,5 +35,5 @@ begin
 end;$function$;
 revoke all on function public.submit_supplier_bill(uuid) from public,anon;
 grant execute on function public.submit_supplier_bill(uuid) to authenticated;
-comment on function public.submit_supplier_bill(uuid) is 'Submits a supplier bill only after per-receipt-line accepted quantity checks and underlying PO price/quantity controls; requires a different officer from the draft creator.';
+comment on function public.submit_supplier_bill(uuid) is 'Submits a supplier bill only after per-receipt-line accepted quantity checks and underlying PO price/quantity controls; submits a supplier bill for a separate approval decision; the approver must differ from the submitter.';
 commit;
