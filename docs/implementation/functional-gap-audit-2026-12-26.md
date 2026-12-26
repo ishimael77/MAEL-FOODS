@@ -140,7 +140,7 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - The CI run for commit `88915357d559af2e7320c99ebd7ed3617d0e1c51` initially found a TypeScript inference error in the Sales invoice order selector. The selector was corrected with an explicit typed map.
 - GitHub Actions run `51948990267` then completed successfully: dependency audit passed with zero reported vulnerabilities, role-based module access tests passed (5/5), TypeScript validation passed, and the Vite production build passed.
-- This successful CI result predates the subsequent supplier-bill and receipt-status code additions. Those newer changes still require a fresh CI run before they can be considered build-verified.
+- The later supplier-bill and receipt-status UI changes were included in commit `9a264e8281244f81f5e5eabba7a8018160ad9397`. GitHub Actions run `51949497035` completed successfully for that commit: dependency audit, role-based module access tests, TypeScript validation and Vite production build all passed. SQL migrations were not executed by this CI run.
 - Vercel deployments remain rate-limited on the free account; this does not change the separate GitHub Actions result.
 
 
