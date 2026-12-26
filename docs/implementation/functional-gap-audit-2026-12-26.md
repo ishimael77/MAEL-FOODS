@@ -174,3 +174,13 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Submission requires both cycle-count create and stock-adjust permissions. Resulting adjustment requests still need an independent approval and controlled inventory posting; no direct approval/posting shortcut or monetary threshold was added.
 - Added cycle-count screens to the Inventory workspace: warehouse selection, scope selection, count entry, session register and submission.
 - No physical count or adjustment request was created during development. SQL migration execution on an isolated database, role assignment, and E2E testing remain outstanding.
+
+
+## Follow-up implementation — manual reservation release overrides
+
+- Added `20261226220000_inventory_reservation_override_workflow.sql`.
+- Extended reservation override records with explicit PENDING / APPROVED / REJECTED / APPLIED lifecycle, decision notes and application audit fields.
+- Added separate permission-gated request, approve/reject and apply RPCs. The requester cannot approve/reject or apply their own override. Only MANUAL_RELEASE is exposed; REALLOCATE and PRIORITY_CHANGE remain unavailable until their business rules are designed.
+- Applying an approved release locks the reservation, each allocation, lot balances and stock scopes; releases only the unconsumed/unreleased remainder; updates lot/scope reserved balances; and records the reason, approver and applier. It does not create or alter physical inventory movements.
+- Added a reservation override register and actions to the Inventory workspace. A request does not change stock; an independent approval is required, then a separate apply action.
+- No reservation or override was created during development. SQL migration execution on an isolated database, role assignment and end-to-end testing remain outstanding.
