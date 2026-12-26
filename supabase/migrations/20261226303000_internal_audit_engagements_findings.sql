@@ -171,7 +171,7 @@ declare v_user uuid:=auth.uid();v_e governance.internal_audit_engagements%rowtyp
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('audit.records.perform',null) then raise exception 'Internal audit execution permission required' using errcode='42501'; end if;
- if p_status not in ('FIELDWORK','REPORTING','COMPLETED','CANCELLED') or nullif(btrim(p_reason),'') is null then raise exception 'Valid status and reason are required'; end if;
+ if p_status is null or p_status not in ('FIELDWORK','REPORTING','COMPLETED','CANCELLED') or nullif(btrim(p_reason),'') is null then raise exception 'Valid status and reason are required'; end if;
  select * into v_e from governance.internal_audit_engagements where internal_audit_engagement_id=p_engagement_id for update;
  if not found or v_e.lead_auditor_id<>v_user then raise exception 'Only the assigned lead auditor may change this engagement'; end if;
  if v_e.engagement_status in ('COMPLETED','CANCELLED') then raise exception 'Closed engagements cannot be changed'; end if;
@@ -202,7 +202,7 @@ begin
   or nullif(btrim(p_criteria),'') is null or nullif(btrim(p_condition_found),'') is null
   or nullif(btrim(p_root_cause),'') is null or nullif(btrim(p_risk_effect),'') is null
   or nullif(btrim(p_recommendation),'') is null or p_action_due_date is null then raise exception 'All finding details and a due date are required'; end if;
- if p_severity not in ('LOW','MODERATE','HIGH','CRITICAL') then raise exception 'Unsupported finding severity'; end if;
+ if p_severity is null or p_severity not in ('LOW','MODERATE','HIGH','CRITICAL') then raise exception 'Unsupported finding severity'; end if;
  insert into governance.internal_audit_findings(internal_audit_engagement_id,finding_number,finding_title,criteria,condition_found,root_cause,risk_effect,severity,recommendation,action_owner_id,action_due_date,created_by)
  values(p_engagement_id,upper(btrim(p_finding_number)),btrim(p_finding_title),btrim(p_criteria),btrim(p_condition_found),btrim(p_root_cause),btrim(p_risk_effect),p_severity,btrim(p_recommendation),p_action_owner_id,p_action_due_date,v_user)
  returning internal_audit_finding_id into v_id;
@@ -240,7 +240,7 @@ declare v_user uuid:=auth.uid();v_f governance.internal_audit_findings%rowtype;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not public.has_permission('audit.findings.verify',null) then raise exception 'Independent audit verification permission required' using errcode='42501'; end if;
- if p_decision not in ('CLOSE','REOPEN','ACCEPT_RISK') or nullif(btrim(p_notes),'') is null then raise exception 'A valid verification decision and notes are required'; end if;
+ if p_decision is null or p_decision not in ('CLOSE','REOPEN','ACCEPT_RISK') or nullif(btrim(p_notes),'') is null then raise exception 'A valid verification decision and notes are required'; end if;
  select * into v_f from governance.internal_audit_findings where internal_audit_finding_id=p_finding_id for update;
  if not found or v_f.created_by=v_user or v_f.action_owner_id=v_user then raise exception 'Finding verifier must be independent of the auditor and management action owner'; end if;
  if p_decision='CLOSE' and v_f.finding_status<>'READY_FOR_VERIFICATION' then raise exception 'Only findings submitted for verification can be closed'; end if;
