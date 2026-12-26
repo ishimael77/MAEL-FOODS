@@ -101,6 +101,9 @@ begin
   insert into procurement.supplier_bill_lines(supplier_bill_id,purchase_order_line_id,goods_receipt_line_id,line_number,billed_quantity,unit_price,discount_amount,tax_amount,freight_amount,line_total,description_snapshot)
   values(v_id,v_po_line.purchase_order_line_id,v_gr.goods_receipt_line_id,v_no,v_qty,v_price,v_discount,v_tax,v_freight,v_total,v_po_line.description_snapshot);
  end loop;
+ update procurement.supplier_bills b set subtotal=x.subtotal,discount_total=x.discount_total,tax_total=x.tax_total,freight_total=x.freight_total,bill_total=x.bill_total,updated_at=now()
+ from (select coalesce(sum(billed_quantity*unit_price),0) subtotal,coalesce(sum(discount_amount),0) discount_total,coalesce(sum(tax_amount),0) tax_total,coalesce(sum(freight_amount),0) freight_total,coalesce(sum(line_total),0) bill_total from procurement.supplier_bill_lines where supplier_bill_id=v_id) x
+ where b.supplier_bill_id=v_id;
  insert into procurement.supplier_bill_events(supplier_bill_id,event_type,event_data,actor_id)
  values(v_id,'DRAFT_CREATED',jsonb_build_object('supplier_invoice_number',p_supplier_invoice_number,'purchase_order_id',p_purchase_order_id),v_user);
  return v_id;
