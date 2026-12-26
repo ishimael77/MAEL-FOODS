@@ -274,3 +274,12 @@ The current EMS is an integrated foundation with working read workspaces and sel
 - Added quotation recording UI with multiple product lines and evaluation UI for authorised evaluators.
 - GitHub Actions runs `51953950371` and `51953943054` for frontend commit `c3bb3089939278f2838cc7d50a8af1d1367d6144` passed dependency audit, role access tests, TypeScript validation and Vite production build.
 - The database migration is Stage 2 only and has not been applied to production or validated on an isolated database. Supplier quote role permissions still require authorised role assignment. Separate award/PO conversion and multi-evaluator approval controls remain outstanding.
+
+
+## Sales — approved quotation to order draft conversion
+
+- Added `20261226280000_sales_order_from_approved_quotation.sql`.
+- Adds an idempotent conversion from an approved, sent, unexpired quotation (or explicitly accepted quotation) to a DRAFT sales order using the current immutable quotation version and copied line/price/tax snapshots.
+- The RPC requires an active customer organisation, rejects duplicate conversion and marks the source quotation CONVERTED only after the draft order is created.
+- Added a Sales UI action for authorised order creators to create the draft from a sent quotation.
+- This is not order confirmation: credit status remains NOT_CHECKED, no stock reservation is created, and no fulfilment is triggered. A credit-controlled order confirmation/approval workflow remains outstanding.
