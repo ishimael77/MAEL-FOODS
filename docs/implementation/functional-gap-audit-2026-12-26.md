@@ -226,3 +226,10 @@ The current EMS is an integrated foundation with working read workspaces and sel
 
 - GitHub Actions run `51951801362` for commit `6055a6c5ccec6d2b01349dc7e77f87dae0394084` passed: dependency audit, role-based module access tests, TypeScript validation and Vite production build.
 - The additional Finance DoA threshold guard is SQL-only and does not change the frontend build. Finance SQL migrations have not been executed against an isolated database or production.
+
+
+## Finance reporting export
+
+- Added a permission-gated CSV export for the currently selected Finance report/register, including trial balance, receivables, payables, AP ageing, journals, bank reconciliation and supplier payments.
+- Export is generated client-side from the rows already returned to the authorised Finance user. It does not broaden server data access.
+- Scheduled report delivery, report definitions/KPI completeness and cross-department dashboards remain outstanding.
