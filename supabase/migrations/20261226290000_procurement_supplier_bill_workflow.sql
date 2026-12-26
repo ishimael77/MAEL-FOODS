@@ -53,7 +53,7 @@ begin
   ) order by po.order_date desc)
   from procurement.purchase_orders po
   join org.organisations o on o.organisation_id=po.supplier_organisation_id
-  where po.order_status in ('ISSUED','PARTIALLY_RECEIVED','RECEIVED')
+  where po.order_status in ('ISSUED','PARTIALLY_RECEIVED','FULLY_RECEIVED')
     and exists(select 1 from procurement.purchase_order_lines pl
       join procurement.goods_receipt_lines grl on grl.purchase_order_line_id=pl.purchase_order_line_id
       join procurement.quality_inspection_lines qil on qil.goods_receipt_line_id=grl.goods_receipt_line_id
@@ -76,7 +76,7 @@ begin
  if not public.has_permission('procurement.supplier_bills.create',null) then raise exception 'Supplier bill create permission required' using errcode='42501'; end if;
  if p_supplier_invoice_number is null or btrim(p_supplier_invoice_number)='' or p_invoice_date is null or p_due_date is not null and p_due_date<p_invoice_date then raise exception 'Valid supplier invoice number and dates are required'; end if;
  if jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 then raise exception 'At least one bill line is required'; end if;
- select * into v_po from procurement.purchase_orders where purchase_order_id=p_purchase_order_id and order_status in ('ISSUED','PARTIALLY_RECEIVED','RECEIVED') for update;
+ select * into v_po from procurement.purchase_orders where purchase_order_id=p_purchase_order_id and order_status in ('ISSUED','PARTIALLY_RECEIVED','FULLY_RECEIVED') for update;
  if not found then raise exception 'Only issued purchase orders with receipts can be billed'; end if;
  if exists(select 1 from procurement.supplier_bills where supplier_organisation_id=v_po.supplier_organisation_id and lower(supplier_invoice_number)=lower(btrim(p_supplier_invoice_number)) and bill_status<>'VOID') then raise exception 'Supplier invoice number already exists for this supplier'; end if;
  insert into procurement.supplier_bills(supplier_bill_number,supplier_organisation_id,purchase_order_id,currency_code,supplier_invoice_number,invoice_date,due_date,created_by)
