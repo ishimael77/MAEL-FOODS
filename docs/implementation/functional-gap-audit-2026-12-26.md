@@ -370,6 +370,7 @@ The following updates supersede earlier notes above where they describe missing 
 
 - Migrations `20261226305000` through `20261226308000` were applied inside a single SQL transaction against the current production schema for DDL, privilege and reference validation; the transaction was rolled back. No business rows, roles, policies, approvals or payments were created or changed.
 - The SQL dry run confirmed authenticated execution grants and denied anonymous execution for the new supplier-bill, payment-settlement and Governance RPCs.
+- A rollback-only database integration test temporarily assigned an active Procurement Manager role to the existing active MAEL-HQ member, inserted a synthetic pending supplier-bill approval request, and verified that the decision-only user could see the assigned request but received no policy or risk-register data. The test role assignment, policy, threshold and approval request were all rolled back.
 - GitHub Actions run `51967791518` was triggered for the Governance assigned-approval visibility update; the final result must be checked before release.
 - These Stage 2 migrations are not recorded in the production migration history and have not been applied to production. The live EMS domain remains on its existing production branch. The Stage 2 PR remains a draft and depends on the Stage 1 branch/PR chain.
 
