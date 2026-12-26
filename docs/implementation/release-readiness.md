@@ -9,9 +9,10 @@ This checkpoint supersedes earlier snapshots below.
   - `20261226095143` — People workspace organisation-scope and offboarding hardening (recorded name: `20261226100000_people_workspace_organisation_scope_hardening`).
 - Added `public.list_doa_role_readiness()` to the governance migration because the frontend called this RPC but it did not previously exist. It returns only active approval-capable roles and counts only correctly scoped, active holders.
 - Verified that all seven key RPCs now exist in production: dashboard context, Board summary, DoA readiness, DoA threshold save, approval decision, People workspace and employee offboarding.
+- Cross-checked 58 unique literal Supabase RPC calls used across 16 EMS application modules against the production public-function catalogue: zero missing RPC names.
 - Authenticated transaction tests using the existing Platform Administrator identity passed for dashboard context (`PLATFORM_ADMIN`), DoA readiness and the People workspace read. The tests were rolled back and created no business records.
 - Reconciled the three new repository migration filenames to the actual versions recorded by Supabase, so the migration runner will not attempt to replay them under their old filenames.
-- The Stage 2 Vercel preview for commit `f4f6586226692474e7845a997dfcc3fc2f326c15` reached READY. GitHub Actions validation for the latest commit was still running at the time of this checkpoint.
+- The Stage 2 Vercel preview for commit `32d391c8e4f0a0c4ffe0a604fa7a4c1a2a323358` reached READY: https://mael-foods-5m2722wzu-ishimaelandrew-2329s-projects.vercel.app. GitHub Actions run #279 completed successfully: dependency audit threshold, role-based module tests, TypeScript validation and Vite production build.
 
 ## Production data and permissions
 - No employee, customer, supplier, product, order, stock, payment, journal or approval-request records were created or deleted.
@@ -24,7 +25,7 @@ This checkpoint supersedes earlier snapshots below.
 ## Still blocking full production release
 - The repository migration baseline is still not reproducible from an empty database: production contains an earlier applied sales migration whose source is missing from the repository, and the stock-reservation migration depends on those sales tables. See [migration baseline report](migration-baseline-gap.md). The three newly applied migrations are reconciled, but the older baseline gap is not fixed.
 - The new EMS code has not been merged to `main`; PRs #2, #4, #5 and #6 remain drafts.
-- The Stage 2 preview is not the production app. The latest production-target deployment attempt was CANCELED; the last READY production-target deployment is an older `main` commit. No production cutover has occurred.
+- The Stage 2 preview is not the production app. The latest production-target deployment attempt was CANCELED; the last READY production-target deployment is an older `main` commit (`17816104cbb48e22d1c70f5852cd91ff8565c3bb`). The current GitHub `main` branch still contains the earlier Firebase-based app; the EMS replacement remains on the Stage 2 branch and has not been merged or cut over.
 - Department-scoped RBAC and assigned-officer work queues remain withheld until the role model and data ownership are implemented.
 - Authenticated role-by-role end-to-end testing remains incomplete. The current live data has no active Board/MD/department approval holders.
 - Leaked-password protection remains disabled and must be enabled in Supabase Auth before launch.
